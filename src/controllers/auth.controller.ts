@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import AuthService from '../services/auth.service';
 import { UserLoginInput, UserRegistrationInput } from '../validations/auth.validation';
+import { tokenCookieConfig, clearCookieConfig } from '../config/cookie.config';
 
 export default class AuthController {
   public static async registerUser(req: Request, res: Response): Promise<void> {
@@ -34,8 +35,7 @@ export default class AuthController {
       const { user, token } = await AuthService.loginUser(loginData);
 
       // Set token in HTTP-only cookie
-      const cookieConfig = AuthService.generateTokenCookieConfig();
-      res.cookie('token', token, cookieConfig);
+      res.cookie('token', token, tokenCookieConfig);
 
       res.status(200).json({
         success: true,
@@ -65,12 +65,7 @@ export default class AuthController {
   public static async logoutUser(req: Request, res: Response): Promise<void> {
     try {
       // Clear the token cookie
-      res.clearCookie('token', {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-        path: '/',
-      });
+      res.clearCookie('token', clearCookieConfig);
 
       res.status(200).json({
         success: true,

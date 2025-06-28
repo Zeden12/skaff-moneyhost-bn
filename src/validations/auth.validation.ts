@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Request, Response, NextFunction } from 'express';
+import { validationMiddleware } from '../utils/validation.utils';
 
 // User registration validation schema
 export const userRegistrationSchema = z.object({
@@ -20,44 +20,6 @@ export const userLoginSchema = z.object({
 
 export type UserLoginInput = z.infer<typeof userLoginSchema>;
 
-export const validateUserRegistration = (req: Request, res: Response, next: NextFunction) => {
-  try {
-    userRegistrationSchema.parse(req.body);
-    next();
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({
-        success: false,
-        error: error.errors.map((e) => ({
-          field: e.path.join('.'),
-          message: e.message,
-        })),
-      });
-    }
-    return res.status(500).json({
-      success: false,
-      error: 'Internal server error during validation',
-    });
-  }
-};
-
-export const validateUserLogin = (req: Request, res: Response, next: NextFunction) => {
-  try {
-    userLoginSchema.parse(req.body);
-    next();
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({
-        success: false,
-        error: error.errors.map((e) => ({
-          field: e.path.join('.'),
-          message: e.message,
-        })),
-      });
-    }
-    return res.status(500).json({
-      success: false,
-      error: 'Internal server error during validation',
-    });
-  }
-};
+// Use the factory function to create validation middlewares
+export const validateUserRegistration = validationMiddleware(userRegistrationSchema);
+export const validateUserLogin = validationMiddleware(userLoginSchema);

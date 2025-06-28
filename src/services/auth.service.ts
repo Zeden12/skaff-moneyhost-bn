@@ -1,8 +1,8 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { CookieOptions } from 'express';
 import User, { IUser } from '../models/user.model';
 import { Types } from 'mongoose';
+import config from '../config/env.config';
 
 export interface IUserRegistrationData {
   firstName: string;
@@ -85,7 +85,7 @@ export default class AuthService {
           email: user.email,
           role: user.role,
         },
-        process.env.JWT_SECRET || 'fallback',
+        config.jwtSecret,
         { expiresIn: '7d' }
       );
 
@@ -104,15 +104,5 @@ export default class AuthService {
     } catch (error) {
       throw error;
     }
-  }
-
-  public static generateTokenCookieConfig(): CookieOptions {
-    return {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-      path: '/',
-    };
   }
 }
