@@ -1,6 +1,11 @@
 import { Request, Response } from 'express';
 import AuthService from '../services/auth.service';
-import { UserLoginInput, UserRegistrationInput } from '../validations/auth.validation';
+import {
+  UserLoginInput,
+  UserRegistrationInput,
+  ForgotPasswordInput,
+  UpdatePasswordInput,
+} from '../validations/auth.validation';
 import { tokenCookieConfig, clearCookieConfig } from '../config/cookie.config';
 
 export default class AuthController {
@@ -73,6 +78,79 @@ export default class AuthController {
       });
     } catch (error) {
       res.status(500).json({ success: false, error: 'Server Error' });
+    }
+  }
+
+  public static async forgotPassword(req: Request, res: Response): Promise<void> {
+    try {
+      const { email }: ForgotPasswordInput = req.body;
+
+      await AuthService.forgotPassword(email);
+
+      res.status(200).json({
+        success: true,
+        message: 'Password reset email sent.',
+      });
+    } catch (error) {
+      if (error instanceof Error && error.message === 'User with this email does not exist') {
+        // Return 200 to prevent user enumeration attacks
+        res.status(200).json({
+          success: true,
+          message: 'If an account with that email exists, we have sent a password reset link.',
+        });
+      } else {
+        console.error('Error in forgot password:', error);
+        res.status(500).json({ success: false, error: 'Server Error' });
+      }
+    }
+  }
+
+  public static async validateResetToken(req: Request, res: Response): Promise<void> {
+    try {
+      const { token } = req.params;
+
+      const user = await AuthService.validateResetToken(token);
+
+      if (!user) {
+        res.status(400).json({
+          success: false,
+          error: 'Invalid or expired token',
+        });
+        return;
+      }
+
+      res.status(200).json({
+        success: true,
+        message: 'Token is valid',
+      });
+    } catch (error) {
+      res.status(400).json({
+        success: false,
+        error: 'Invalid or expired token',
+      });
+    }
+  }
+
+  public static async resetPassword(req: Request, res: Response): Promise<void> {
+    try {
+      const { token } = req.params;
+      const { password }: UpdatePasswordInput = req.body;
+
+      await AuthService.resetPassword(token, password);
+
+      res.status(200).json({
+        success: true,
+        message: 'Password has been reset successfully.',
+      });
+    } catch (error) {
+      if (error instanceof Error && error.message === 'Invalid or expired token') {
+        res.status(400).json({
+          success: false,
+          error: 'Invalid or expired token',
+        });
+      } else {
+        res.status(500).json({ success: false, error: 'Server Error' });
+      }
     }
   }
 }

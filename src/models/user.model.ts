@@ -10,6 +10,8 @@ export interface IUser extends Document {
   wallet?: mongoose.Types.ObjectId;
   isVerified: boolean;
   isBanned: boolean;
+  resetPasswordToken?: string;
+  resetPasswordExpires?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -25,6 +27,8 @@ const UserSchema = new Schema(
     wallet: { type: mongoose.Schema.Types.ObjectId, ref: 'Wallet' },
     isVerified: { type: Boolean, default: false },
     isBanned: { type: Boolean, default: false },
+    resetPasswordToken: String,
+    resetPasswordExpires: Date,
   },
   { timestamps: true }
 );

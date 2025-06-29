@@ -1,0 +1,64 @@
+import nodemailer from 'nodemailer';
+import config from '../config/env.config';
+
+interface EmailOptions {
+  to: string;
+  subject: string;
+  html: string;
+}
+
+class EmailService {
+  private transporter: nodemailer.Transporter;
+
+  constructor() {
+    this.transporter = nodemailer.createTransport({
+      host: config.emailHost,
+      port: parseInt(config.emailPort),
+      secure: config.emailSecure === 'true',
+      auth: {
+        user: config.emailUser,
+        pass: config.emailPassword,
+      },
+    });
+  }
+
+  async sendEmail({ to, subject, html }: EmailOptions): Promise<void> {
+    const mailOptions = {
+      from: `${config.emailFromName} <${config.emailFromAddress}>`,
+      to,
+      subject,
+      html,
+    };
+
+    try {
+      await this.transporter.sendMail(mailOptions);
+    } catch (error) {
+      console.error('Error sending email:', error);
+      throw new Error('Failed to send email');
+    }
+  }
+
+  async sendPasswordResetEmail(email: string, resetToken: string): Promise<void> {
+    const resetUrl = `${config.clientUrl}/api/auth/reset-password/${resetToken}`;
+
+    const html = `
+      <div style="max-width: 600px; margin: 0 auto; padding: 20px; font-family: Arial, sans-serif;">
+        <h2>Password Reset Request</h2>
+        <p>You requested a password reset for your account. Please click the button below to reset your password:</p>
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="${resetUrl}" style="background-color: #4CAF50; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; font-weight: bold;">Reset Password</a>
+        </div>
+        <p>If you did not request this password reset, please ignore this email and your password will remain unchanged.</p>
+        <p>This link will expire in 1 hour.</p>
+      </div>
+    `;
+
+    await this.sendEmail({
+      to: email,
+      subject: 'Password Reset Request',
+      html,
+    });
+  }
+}
+
+export default new EmailService();

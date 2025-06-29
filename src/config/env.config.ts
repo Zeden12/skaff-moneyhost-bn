@@ -11,6 +11,11 @@ const getRequiredEnvVar = (key: string): string => {
   return value;
 };
 
+// Function to get optional environment variables with default
+const getOptionalEnvVar = (key: string, defaultValue: string = ''): string => {
+  return process.env[key] || defaultValue;
+};
+
 // Define all environment variables used in the application
 const config = {
   port: getRequiredEnvVar('PORT'),
@@ -18,6 +23,22 @@ const config = {
   jwtSecret: getRequiredEnvVar('JWT_SECRET'),
   environment: process.env.NODE_ENV || 'development',
   isProduction: process.env.NODE_ENV === 'production',
+
+  // Email configuration
+  emailHost: getOptionalEnvVar('EMAIL_HOST', 'smtp.gmail.com'),
+  emailPort: getOptionalEnvVar('EMAIL_PORT', '587'),
+  emailSecure: getOptionalEnvVar('EMAIL_SECURE', 'false'),
+  emailFromName: getOptionalEnvVar('EMAIL_FROM_NAME', 'Skaff Money Host'),
+
+  emailUser: getRequiredEnvVar('EMAIL_USER'),
+  emailPassword: getRequiredEnvVar('EMAIL_PASSWORD'),
+  emailFromAddress: getRequiredEnvVar('EMAIL_FROM_ADDRESS'),
+
+  // Client URL for password reset links
+  clientUrl: getOptionalEnvVar('CLIENT_URL', 'http://localhost:3000'),
+
+  // Password reset token expiration time in minutes
+  passwordResetExpires: getOptionalEnvVar('PASSWORD_RESET_EXPIRES', '60'),
 };
 
 export default config;

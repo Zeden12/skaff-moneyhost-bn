@@ -1,11 +1,22 @@
 import { Router } from 'express';
 import AuthController from '../controllers/auth.controller';
-import { validateUserLogin, validateUserRegistration } from '../validations/auth.validation';
+import {
+  validateUserLogin,
+  validateUserRegistration,
+  validateForgotPassword,
+  validateUpdatePassword,
+} from '../validations/auth.validation';
 
 const router = Router();
 
+// Registration and login routes
 router.post('/register', validateUserRegistration, AuthController.registerUser);
 router.post('/login', validateUserLogin, AuthController.loginUser);
 router.post('/logout', AuthController.logoutUser);
+
+// Password reset routes
+router.post('/forgot-password', validateForgotPassword, AuthController.forgotPassword);
+router.get('/reset-password/:token', AuthController.validateResetToken);
+router.post('/reset-password/:token', validateUpdatePassword, AuthController.resetPassword);
 
 export default router;
