@@ -1,0 +1,71 @@
+import { Request, Response, NextFunction } from 'express';
+import jwt from 'jsonwebtoken';
+import User, { IUser } from '../models/user.model';
+import config from '../config/env.config';
+
+interface JwtPayload {
+  id: string;
+  email: string;
+  role: string;
+}
+
+declare global {
+  namespace Express {
+    interface Request {
+      user?: IUser;
+      userId?: string;
+    }
+  }
+}
+
+export const protect = async (req: Request, res: Response, next: NextFunction) => {
+  let token;
+
+  // Check for token in cookies
+  if (req.cookies && req.cookies.token) {
+    token = req.cookies.token;
+  }
+  //check authorization header as fallback
+  else if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
+    token = req.headers.authorization.split(' ')[1];
+  }
+
+  if (!token) {
+    return res.status(401).json({
+      success: false,
+      error: 'Not authorized to access this route',
+    });
+  }
+
+  try {
+    // Verify token
+    const decoded = jwt.verify(token, config.jwtSecret) as JwtPayload;
+
+    // Check if user still exists
+    const user = (await User.findById(decoded.id)) as IUser | null;
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        error: 'User no longer exists',
+      });
+    }
+
+    // Check if user is banned
+    if (user.isBanned) {
+      return res.status(403).json({
+        success: false,
+        error: 'Your account has been suspended',
+      });
+    }
+
+    // Add user to request object
+    req.user = user;
+    req.userId = user._id.toString();
+    next();
+  } catch (error) {
+    return res.status(401).json({
+      success: false,
+      error: 'Not authorized to access this route',
+    });
+  }
+};

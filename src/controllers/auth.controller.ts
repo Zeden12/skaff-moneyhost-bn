@@ -81,6 +81,35 @@ export default class AuthController {
     }
   }
 
+  public static async getCurrentUser(req: Request, res: Response): Promise<void> {
+    try {
+      // The user is attached to the request by the auth middleware
+      if (!req.user) {
+        res.status(401).json({
+          success: false,
+          error: 'Not authenticated',
+        });
+        return;
+      }
+
+      // Convert to plain object and remove sensitive fields
+      const userResponse = req.user.toObject();
+      delete userResponse.password;
+      delete userResponse.resetPasswordToken;
+      delete userResponse.resetPasswordExpires;
+
+      res.status(200).json({
+        success: true,
+        data: userResponse,
+      });
+    } catch (error) {
+      res.status(500).json({
+        success: false,
+        error: 'Server Error',
+      });
+    }
+  }
+
   public static async forgotPassword(req: Request, res: Response): Promise<void> {
     try {
       const { email }: ForgotPasswordInput = req.body;

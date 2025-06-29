@@ -96,6 +96,7 @@ export default class AuthService {
 
       const userResponse = {
         ...userWithoutPassword,
+        _id: userWithoutPassword._id.toString(),
         wallet: userWithoutPassword.wallet?.toString(),
       } as IUserResponseData;
 

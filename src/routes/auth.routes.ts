@@ -6,6 +6,7 @@ import {
   validateForgotPassword,
   validateUpdatePassword,
 } from '../validations/auth.validation';
+import { protect } from '../middleware/auth.middleware';
 
 const router = Router();
 
@@ -13,6 +14,9 @@ const router = Router();
 router.post('/register', validateUserRegistration, AuthController.registerUser);
 router.post('/login', validateUserLogin, AuthController.loginUser);
 router.post('/logout', AuthController.logoutUser);
+
+// Current user route
+router.get('/me', protect, AuthController.getCurrentUser);
 
 // Password reset routes
 router.post('/forgot-password', validateForgotPassword, AuthController.forgotPassword);
