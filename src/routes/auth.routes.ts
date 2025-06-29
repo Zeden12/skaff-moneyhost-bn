@@ -23,4 +23,7 @@ router.post('/forgot-password', validateForgotPassword, AuthController.forgotPas
 router.get('/reset-password/:token', AuthController.validateResetToken);
 router.post('/reset-password/:token', validateUpdatePassword, AuthController.resetPassword);
 
+// Email verification route
+router.get('/verify-email/:token', AuthController.verifyEmail);
+
 export default router;

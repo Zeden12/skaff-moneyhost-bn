@@ -46,7 +46,7 @@ class EmailService {
         <h2>Password Reset Request</h2>
         <p>You requested a password reset for your account. Please click the button below to reset your password:</p>
         <div style="text-align: center; margin: 30px 0;">
-          <a href="${resetUrl}" style="background-color: #4CAF50; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; font-weight: bold;">Reset Password</a>
+          <a href="${resetUrl}" style="background-color: rgb(14, 40, 68); color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; font-weight: bold;">Reset Password</a>
         </div>
         <p>If you did not request this password reset, please ignore this email and your password will remain unchanged.</p>
         <p>This link will expire in 1 hour.</p>
@@ -56,6 +56,25 @@ class EmailService {
     await this.sendEmail({
       to: email,
       subject: 'Password Reset Request',
+      html,
+    });
+  }
+
+  async sendEmailVerificationEmail(email: string, verificationToken: string): Promise<void> {
+    const verifyUrl = `${config.clientUrl}/api/auth/verify-email/${verificationToken}`;
+    const html = `
+      <div style="max-width: 600px; margin: 0 auto; padding: 20px; font-family: Arial, sans-serif;">
+        <h2>Email Verification</h2>
+        <p>Thank you for registering. Please click the button below to verify your email address:</p>
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="${verifyUrl}" style="background-color:rgb(14, 40, 68); color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; font-weight: bold;">Verify Email</a>
+        </div>
+        <p>If you did not create an account, please ignore this email.</p>
+      </div>
+    `;
+    await this.sendEmail({
+      to: email,
+      subject: 'Verify Your Email Address',
       html,
     });
   }

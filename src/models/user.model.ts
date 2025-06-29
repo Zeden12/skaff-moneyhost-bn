@@ -10,6 +10,9 @@ export interface IUser extends Document {
   role: 'user' | 'admin';
   wallet?: mongoose.Types.ObjectId;
   isVerified: boolean;
+  isEmailVerified: boolean;
+  emailVerificationToken?: string;
+  emailVerificationTokenExpires?: Date;
   isBanned: boolean;
   resetPasswordToken?: string;
   resetPasswordExpires?: Date;
@@ -27,6 +30,9 @@ const UserSchema = new Schema(
     role: { type: String, enum: ['user', 'admin'], default: 'user' },
     wallet: { type: mongoose.Schema.Types.ObjectId, ref: 'Wallet' },
     isVerified: { type: Boolean, default: false },
+    isEmailVerified: { type: Boolean, default: false },
+    emailVerificationToken: String,
+    emailVerificationTokenExpires: Date,
     isBanned: { type: Boolean, default: false },
     resetPasswordToken: String,
     resetPasswordExpires: Date,

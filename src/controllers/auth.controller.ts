@@ -58,6 +58,8 @@ export default class AuthController {
           res.status(403).json({ success: false, error: error.message });
         } else if (error.message === 'Your account is not verified') {
           res.status(403).json({ success: false, error: error.message });
+        } else if (error.message === 'Please verify your email before logging in.') {
+          res.status(403).json({ success: false, error: error.message });
         } else {
           res.status(500).json({ success: false, message: error.message, error: 'Server Error' });
         }
@@ -179,6 +181,34 @@ export default class AuthController {
         });
       } else {
         res.status(500).json({ success: false, error: 'Server Error' });
+      }
+    }
+  }
+
+  public static async verifyEmail(req: Request, res: Response): Promise<void> {
+    try {
+      const { token } = req.params;
+      await AuthService.verifyEmail(token);
+      res.status(200).json({
+        success: true,
+        message: 'Email verified successfully.',
+      });
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        (error.message === 'Invalid email verification token' ||
+          error.message === 'Email verification token has expired')
+      ) {
+        res.status(400).json({
+          success: false,
+          error: error.message,
+        });
+      } else {
+        console.error('Unexpected error in verifyEmail:', error);
+        res.status(500).json({
+          success: false,
+          error: 'Internal server error',
+        });
       }
     }
   }

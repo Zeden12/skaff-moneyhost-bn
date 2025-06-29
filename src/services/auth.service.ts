@@ -31,6 +31,8 @@ export interface IUserResponseData {
   isBanned: boolean;
   createdAt: Date;
   updatedAt: Date;
+  isEmailVerified: boolean;
+  emailVerificationToken?: string;
 }
 
 export interface ILoginResponse {
@@ -49,10 +51,22 @@ export default class AuthService {
       const salt = await bcrypt.genSalt(10);
       const hashedPassword = await bcrypt.hash(userData.password, salt);
 
+      // Set token expiration (1 hour from now)
+      const expirationDate = new Date();
+      expirationDate.setMinutes(
+        expirationDate.getMinutes() + parseInt(config.passwordResetExpires)
+      );
+
       const user = await User.create({
         ...userData,
         password: hashedPassword,
+        isEmailVerified: false,
+        emailVerificationToken: crypto.randomBytes(32).toString('hex'),
+        emailVerificationTokenExpires: expirationDate,
       });
+
+      // Send verification email
+      await emailService.sendEmailVerificationEmail(user.email, user.emailVerificationToken!);
 
       return user;
     } catch (error) {
@@ -70,6 +84,10 @@ export default class AuthService {
       const isPasswordValid = await bcrypt.compare(loginData.password, user.password);
       if (!isPasswordValid) {
         throw new Error('Invalid credentials');
+      }
+
+      if (!user.isEmailVerified) {
+        throw new Error('Please verify your email before logging in.');
       }
 
       if (!user.isVerified) {
@@ -181,5 +199,23 @@ export default class AuthService {
     } catch (error) {
       throw error;
     }
+  }
+
+  public static async verifyEmail(token: string): Promise<void> {
+    const user = await User.findOne({ emailVerificationToken: token });
+
+    if (!user) {
+      throw new Error('Invalid email verification token');
+    }
+
+    if (!user.emailVerificationTokenExpires || user.emailVerificationTokenExpires < new Date()) {
+      throw new Error('Email verification token has expired');
+    }
+
+    user.isEmailVerified = true;
+    user.emailVerificationToken = undefined;
+    user.emailVerificationTokenExpires = undefined;
+
+    await user.save();
   }
 }
