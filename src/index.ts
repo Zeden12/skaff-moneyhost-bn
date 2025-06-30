@@ -1,26 +1,29 @@
 import express, { Express } from 'express';
 import mongoose from 'mongoose';
-import dotenv from 'dotenv';
-import exampleRoutes from './routes/example.routes';
-
-dotenv.config();
+import cors from 'cors';
+import morgan from 'morgan';
+import cookieParser from 'cookie-parser';
+import router from './routes/index';
+import config from './config/env.config';
 
 const app: Express = express();
-const PORT = process.env.PORT || 3000;
-const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/example-db';
 
+app.use(morgan('dev'));
 app.use(express.json());
+app.use(cors());
+app.use(cookieParser());
+app.use(express.urlencoded({ extended: true }));
 
-app.use('/api/example', exampleRoutes);
+app.use(router);
 
 mongoose
-  .connect(MONGO_URI)
+  .connect(config.mongoUri)
   .then(() => {
     console.log('Connected to MongoDB');
 
     // Start the server
-    app.listen(PORT, () => {
-      console.log(`Server running on port ${PORT}`);
+    app.listen(config.port, () => {
+      console.log(`Server running on port ${config.port}`);
     });
   })
   .catch((error) => {

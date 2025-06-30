@@ -9,8 +9,15 @@ module.exports = {
     'prettier',
   ],
   rules: {
+    '@typescript-eslint/no-namespace': 'off',
     '@typescript-eslint/explicit-function-return-type': 'off',
     '@typescript-eslint/no-explicit-any': 'warn',
-    '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+    "@typescript-eslint/no-unused-vars": [
+      "error", 
+      { 
+        "argsIgnorePattern": "^_", 
+        "varsIgnorePattern": "^_"
+      }
+    ]
   },
 }; 

@@ -1,0 +1,215 @@
+import { Request, Response } from 'express';
+import AuthService from '../services/auth.service';
+import {
+  UserLoginInput,
+  UserRegistrationInput,
+  ForgotPasswordInput,
+  UpdatePasswordInput,
+} from '../validations/auth.validation';
+import { tokenCookieConfig, clearCookieConfig } from '../config/cookie.config';
+
+export default class AuthController {
+  public static async registerUser(req: Request, res: Response): Promise<void> {
+    try {
+      const userData: UserRegistrationInput = req.body;
+
+      const user = await AuthService.registerUser(userData);
+
+      // Return user without password
+      const userResponse = user.toObject();
+      delete userResponse.password;
+
+      res.status(201).json({
+        success: true,
+        data: userResponse,
+        message: 'User registered successfully',
+      });
+    } catch (error) {
+      if (error instanceof Error && error.message === 'User with this email already exists') {
+        res.status(409).json({ success: false, error: error.message });
+      } else {
+        res.status(500).json({ success: false, error: 'Server Error' });
+      }
+    }
+  }
+
+  public static async loginUser(req: Request, res: Response): Promise<void> {
+    try {
+      const loginData: UserLoginInput = req.body;
+
+      const { user, token } = await AuthService.loginUser(loginData);
+
+      // Set token in HTTP-only cookie
+      res.cookie('token', token, tokenCookieConfig);
+
+      res.status(200).json({
+        success: true,
+        data: {
+          user,
+          token,
+        },
+        message: 'Login successful',
+      });
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.message === 'Invalid credentials') {
+          res.status(401).json({ success: false, error: error.message });
+        } else if (error.message === 'Your account has been suspended') {
+          res.status(403).json({ success: false, error: error.message });
+        } else if (error.message === 'Your account is not verified') {
+          res.status(403).json({ success: false, error: error.message });
+        } else if (error.message === 'Please verify your email before logging in.') {
+          res.status(403).json({ success: false, error: error.message });
+        } else {
+          res.status(500).json({ success: false, message: error.message, error: 'Server Error' });
+        }
+      } else {
+        res.status(500).json({ success: false, error: 'Server Error' });
+      }
+    }
+  }
+
+  public static async logoutUser(req: Request, res: Response): Promise<void> {
+    try {
+      // Clear the token cookie
+      res.clearCookie('token', clearCookieConfig);
+
+      res.status(200).json({
+        success: true,
+        message: 'Logout successful',
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, error: 'Server Error' });
+    }
+  }
+
+  public static async getCurrentUser(req: Request, res: Response): Promise<void> {
+    try {
+      // The user is attached to the request by the auth middleware
+      if (!req.user) {
+        res.status(401).json({
+          success: false,
+          error: 'Not authenticated',
+        });
+        return;
+      }
+
+      // Convert to plain object and remove sensitive fields
+      const userResponse = req.user.toObject();
+      delete userResponse.password;
+      delete userResponse.resetPasswordToken;
+      delete userResponse.resetPasswordExpires;
+
+      res.status(200).json({
+        success: true,
+        data: userResponse,
+      });
+    } catch (error) {
+      res.status(500).json({
+        success: false,
+        error: 'Server Error',
+      });
+    }
+  }
+
+  public static async forgotPassword(req: Request, res: Response): Promise<void> {
+    try {
+      const { email }: ForgotPasswordInput = req.body;
+
+      await AuthService.forgotPassword(email);
+
+      res.status(200).json({
+        success: true,
+        message: 'Password reset email sent.',
+      });
+    } catch (error) {
+      if (error instanceof Error && error.message === 'User with this email does not exist') {
+        // Return 200 to prevent user enumeration attacks
+        res.status(200).json({
+          success: true,
+          message: 'If an account with that email exists, we have sent a password reset link.',
+        });
+      } else {
+        console.error('Error in forgot password:', error);
+        res.status(500).json({ success: false, error: 'Server Error' });
+      }
+    }
+  }
+
+  public static async validateResetToken(req: Request, res: Response): Promise<void> {
+    try {
+      const { token } = req.params;
+
+      const user = await AuthService.validateResetToken(token);
+
+      if (!user) {
+        res.status(400).json({
+          success: false,
+          error: 'Invalid or expired token',
+        });
+        return;
+      }
+
+      res.status(200).json({
+        success: true,
+        message: 'Token is valid',
+      });
+    } catch (error) {
+      res.status(400).json({
+        success: false,
+        error: 'Invalid or expired token',
+      });
+    }
+  }
+
+  public static async resetPassword(req: Request, res: Response): Promise<void> {
+    try {
+      const { token } = req.params;
+      const { password }: UpdatePasswordInput = req.body;
+
+      await AuthService.resetPassword(token, password);
+
+      res.status(200).json({
+        success: true,
+        message: 'Password has been reset successfully.',
+      });
+    } catch (error) {
+      if (error instanceof Error && error.message === 'Invalid or expired token') {
+        res.status(400).json({
+          success: false,
+          error: 'Invalid or expired token',
+        });
+      } else {
+        res.status(500).json({ success: false, error: 'Server Error' });
+      }
+    }
+  }
+
+  public static async verifyEmail(req: Request, res: Response): Promise<void> {
+    try {
+      const { token } = req.params;
+      await AuthService.verifyEmail(token);
+      res.status(200).json({
+        success: true,
+        message: 'Email verified successfully.',
+      });
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        (error.message === 'Invalid email verification token' ||
+          error.message === 'Email verification token has expired')
+      ) {
+        res.status(400).json({
+          success: false,
+          error: error.message,
+        });
+      } else {
+        console.error('Unexpected error in verifyEmail:', error);
+        res.status(500).json({
+          success: false,
+          error: 'Internal server error',
+        });
+      }
+    }
+  }
+}
