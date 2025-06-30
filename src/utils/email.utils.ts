@@ -78,6 +78,24 @@ class EmailService {
       html,
     });
   }
+
+  async sendAgentInviteEmail(email: string, registrationLink: string): Promise<void> {
+    const html = `
+      <div style="max-width: 600px; margin: 0 auto; padding: 20px; font-family: Arial, sans-serif;">
+        <h2>Agent Invitation</h2>
+        <p>You have been invited to join as an agent. Please click the button below to complete your registration:</p>
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="${registrationLink}" style="background-color: rgb(14, 40, 68); color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; font-weight: bold;">Register as Agent</a>
+        </div>
+        <p>If you did not expect this invitation, you can ignore this email.</p>
+      </div>
+    `;
+    await this.sendEmail({
+      to: email,
+      subject: 'Agent Registration Invitation',
+      html,
+    });
+  }
 }
 
 export default new EmailService();
