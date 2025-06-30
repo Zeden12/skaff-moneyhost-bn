@@ -10,13 +10,11 @@ export default class AgentController {
         .status(201)
         .json({ success: true, data: agent, message: 'Agent created and invitation sent.' });
     } catch (error) {
-      res
-        .status(500)
-        .json({
-          success: false,
-          message: 'Failed to create agent',
-          error: (error as Error).message,
-        });
+      res.status(500).json({
+        success: false,
+        message: 'Failed to create agent',
+        error: (error as Error).message,
+      });
     }
   }
 }

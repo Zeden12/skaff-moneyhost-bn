@@ -11,6 +11,8 @@ export interface IAgent extends Document {
   createdAt: Date;
   updatedAt: Date;
   user?: mongoose.Types.ObjectId;
+  inviteToken?: string;
+  inviteTokenExpires?: Date;
 }
 
 const AgentSchema = new Schema(
@@ -23,6 +25,8 @@ const AgentSchema = new Schema(
     usersServed: { type: Number, default: 0 },
     isBanned: { type: Boolean, default: false },
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    inviteToken: { type: String },
+    inviteTokenExpires: { type: Date },
   },
   { timestamps: true }
 );
