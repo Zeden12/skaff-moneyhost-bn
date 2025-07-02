@@ -7,8 +7,8 @@ const router = express.Router();
 
 const routes = [
   { path: 'auth', route: authRoute },
-  { path: 'agents', route: agentRoute },
-  { path: 'users', route: userRoute },
+  { path: 'agent', route: agentRoute },
+  { path: 'user', route: userRoute },
 ];
 
 routes.forEach(({ path, route }) => {
