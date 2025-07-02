@@ -39,6 +39,9 @@ const config = {
 
   // Password reset token expiration time in minutes
   passwordResetExpires: getOptionalEnvVar('PASSWORD_RESET_EXPIRES', '60'),
+
+  // Default password for companies
+  companyPassword: getRequiredEnvVar('COMPANY_PASS'),
 };
 
 export default config;
