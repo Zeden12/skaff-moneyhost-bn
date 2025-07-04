@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import User, { IUser } from '../models/user.model';
+import Agent from '../models/agent.model';
 import { Types } from 'mongoose';
 import config from '../config/env.config';
 import emailService from '../utils/email.utils';
@@ -217,5 +218,55 @@ export default class AuthService {
     user.emailVerificationTokenExpires = undefined;
 
     await user.save();
+  }
+
+  public static async registerAgent({
+    agentId,
+    token,
+    firstName,
+    lastName,
+    password,
+  }: {
+    agentId: string;
+    token: string;
+    firstName: string;
+    lastName: string;
+    password: string;
+  }): Promise<IUser> {
+    // Find agent
+    const agent = await Agent.findById(agentId);
+    if (!agent) {
+      throw new Error('Agent not found');
+    }
+    if (!agent.inviteToken || agent.inviteToken !== token) {
+      throw new Error('Invalid or expired invite token');
+    }
+    if (!agent.inviteTokenExpires || agent.inviteTokenExpires < new Date()) {
+      throw new Error('Invite token has expired');
+    }
+    // Check if user already exists for this agent
+    const existingUser = await User.findOne({ email: agent.email });
+    if (existingUser) {
+      throw new Error('User with this email already exists');
+    }
+    // Hash password
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(password, salt);
+    // Create user
+    const user = await User.create({
+      firstName,
+      lastName,
+      email: agent.email,
+      password: hashedPassword,
+      role: 'agent',
+      isEmailVerified: true,
+      isVerified: true,
+    });
+    // Link user to agent, clear invite token
+    agent.user = user._id;
+    agent.inviteToken = undefined;
+    agent.inviteTokenExpires = undefined;
+    await agent.save();
+    return user;
   }
 }

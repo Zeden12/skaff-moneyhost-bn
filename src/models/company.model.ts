@@ -8,6 +8,8 @@ export interface ICompany extends Document {
   shares: mongoose.Types.ObjectId[];
   createdAt: Date;
   updatedAt: Date;
+  email: string;
+  password: string;
 }
 
 const CompanySchema = new Schema(
@@ -17,6 +19,8 @@ const CompanySchema = new Schema(
     location: String,
     wallet: { type: mongoose.Schema.Types.ObjectId, ref: 'Wallet' },
     shares: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Share' }],
+    email: { type: String, unique: true, required: true },
+    password: { type: String, required: true },
   },
   { timestamps: true }
 );

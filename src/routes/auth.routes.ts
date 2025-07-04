@@ -5,6 +5,7 @@ import {
   validateUserRegistration,
   validateForgotPassword,
   validateUpdatePassword,
+  validateAgentRegistration,
 } from '../validations/auth.validation';
 import { protect } from '../middleware/auth.middleware';
 
@@ -12,6 +13,7 @@ const router = Router();
 
 // Registration and login routes
 router.post('/register', validateUserRegistration, AuthController.registerUser);
+router.post('/register-agent', validateAgentRegistration, AuthController.registerAgent);
 router.post('/login', validateUserLogin, AuthController.loginUser);
 router.post('/logout', AuthController.logoutUser);
 

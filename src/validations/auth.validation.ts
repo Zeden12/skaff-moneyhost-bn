@@ -42,8 +42,20 @@ export const updatePasswordSchema = z
 
 export type UpdatePasswordInput = z.infer<typeof updatePasswordSchema>;
 
+// Agent registration validation schema
+export const agentRegistrationSchema = z.object({
+  agentId: z.string().min(1, { message: 'Agent ID is required' }),
+  token: z.string().min(1, { message: 'Token is required' }),
+  firstName: z.string().min(2, { message: 'First name must be at least 2 characters' }),
+  lastName: z.string().min(2, { message: 'Last name must be at least 2 characters' }),
+  password: z.string().min(6, { message: 'Password must be at least 6 characters' }),
+});
+
+export type AgentRegistrationInput = z.infer<typeof agentRegistrationSchema>;
+
 // Use the factory function to create validation middlewares
 export const validateUserRegistration = validationMiddleware(userRegistrationSchema);
 export const validateUserLogin = validationMiddleware(userLoginSchema);
 export const validateForgotPassword = validationMiddleware(forgotPasswordSchema);
 export const validateUpdatePassword = validationMiddleware(updatePasswordSchema);
+export const validateAgentRegistration = validationMiddleware(agentRegistrationSchema);

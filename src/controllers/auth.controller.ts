@@ -212,4 +212,40 @@ export default class AuthController {
       }
     }
   }
+
+  public static async registerAgent(req: Request, res: Response): Promise<void> {
+    try {
+      const { agentId, token, firstName, lastName, password } = req.body;
+      const user = await AuthService.registerAgent({
+        agentId,
+        token,
+        firstName,
+        lastName,
+        password,
+      });
+      const userResponse = user.toObject();
+      delete userResponse.password;
+      res.status(201).json({
+        success: true,
+        data: userResponse,
+        message: 'Agent registered successfully',
+      });
+    } catch (error) {
+      if (error instanceof Error) {
+        if (
+          error.message === 'Agent not found' ||
+          error.message === 'Invalid or expired invite token' ||
+          error.message === 'Invite token has expired'
+        ) {
+          res.status(400).json({ success: false, error: error.message });
+        } else if (error.message === 'User with this email already exists') {
+          res.status(409).json({ success: false, error: error.message });
+        } else {
+          res.status(500).json({ success: false, error: 'Server Error' });
+        }
+      } else {
+        res.status(500).json({ success: false, message: error, error: 'Server Error' });
+      }
+    }
+  }
 }
