@@ -91,11 +91,26 @@ export default class DepositService {
     return deposit;
   }
 
+  public static async adminCreditAgent({ agentId, amount }: { agentId: string; amount: number }) {
+    if (!agentId || !amount || amount <= 0) {
+      throw new ValidationError('agentId and positive amount are required');
+    }
+    const agentWallet = await Wallet.findOne({ ownerType: 'agent', ownerId: agentId });
+    if (!agentWallet) {
+      throw new NotFoundError('Agent wallet not found');
+    }
+    agentWallet.balance += amount;
+    await agentWallet.save();
+    return {
+      agentId,
+      newBalance: agentWallet.balance,
+      amountCredited: amount,
+    };
+  }
+
   private static async finalizeDeposit(deposit: IDeposit) {
-    // Double-check status
     if (deposit.status !== 'pending' || !deposit.userConfirmed || !deposit.agentConfirmed) return;
 
-    // Transaction: move funds from agent to user
     const session = await mongoose.startSession();
     session.startTransaction();
     try {

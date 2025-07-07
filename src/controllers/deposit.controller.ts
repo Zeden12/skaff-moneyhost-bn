@@ -93,4 +93,28 @@ export default class DepositController {
       return res.status(500).json({ error: 'Internal server error' });
     }
   }
+
+  public static async adminCreditAgent(req: Request, res: Response) {
+    try {
+      const { agentId, amount } = req.body;
+
+      const parsedAmount = Number(amount);
+
+      if (!agentId || isNaN(parsedAmount) || parsedAmount <= 0) {
+        return res.status(400).json({ error: 'agentId and positive numeric amount are required' });
+      }
+
+      const result = await DepositService.adminCreditAgent({
+        agentId,
+        amount: parsedAmount,
+      });
+
+      return res
+        .status(200)
+        .json({ success: true, data: result, message: 'Agent credited successfully' });
+    } catch (error) {
+      console.error('Error in adminCreditAgent:', error);
+      return res.status(500).json({ error: (error as Error).message || 'Internal server error' });
+    }
+  }
 }
