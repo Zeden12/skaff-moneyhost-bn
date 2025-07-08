@@ -6,6 +6,7 @@ import Agent from '../models/agent.model';
 import { Types } from 'mongoose';
 import config from '../config/env.config';
 import emailService from '../utils/email.utils';
+import Wallet from '../models/wallet.model';
 
 export interface IUserRegistrationData {
   firstName: string;
@@ -65,6 +66,11 @@ export default class AuthService {
         emailVerificationToken: crypto.randomBytes(32).toString('hex'),
         emailVerificationTokenExpires: expirationDate,
       });
+
+      // Create wallet for the user and link it
+      const wallet = await Wallet.create({ ownerType: 'user', ownerId: user._id, balance: 0 });
+      user.wallet = wallet._id as Types.ObjectId;
+      await user.save();
 
       // Send verification email
       await emailService.sendEmailVerificationEmail(user.email, user.emailVerificationToken!);
