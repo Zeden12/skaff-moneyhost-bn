@@ -5,7 +5,6 @@ export interface IAgent extends Document {
   location: string;
   phone: string;
   email: string;
-  wallet?: mongoose.Types.ObjectId;
   usersServed: number;
   isBanned: boolean;
   createdAt: Date;
@@ -21,7 +20,6 @@ const AgentSchema = new Schema(
     location: String,
     phone: String,
     email: String,
-    wallet: { type: mongoose.Schema.Types.ObjectId, ref: 'Wallet' },
     usersServed: { type: Number, default: 0 },
     isBanned: { type: Boolean, default: false },
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },

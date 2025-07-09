@@ -24,6 +24,7 @@ export default class AgentService {
       inviteToken,
       inviteTokenExpires,
     });
+
     const registrationLink = `${config.clientUrl}/register-agent?agentId=${agent._id}&token=${inviteToken}`;
     await emailService.sendAgentInviteEmail(email, registrationLink);
     return agent;
