@@ -24,11 +24,9 @@ export default class DepositController {
     }
   }
 
-  public static async agentConfirmDeposit(req: Request, res: Response) {
+  public static async approveDeposit(req: Request, res: Response) {
     try {
       const depositId = req.params.id;
-
-      //here we need the auth for 'agent' role
       const agentId = req.userId;
 
       if (!agentId) {
@@ -39,46 +37,12 @@ export default class DepositController {
         return res.status(400).json({ error: 'Invalid deposit ID' });
       }
 
-      const deposit = await DepositService.agentConfirmDeposit({ depositId, agentId });
+      const deposit = await DepositService.approveDeposit({ depositId, agentId });
       return res
         .status(200)
-        .json({ success: true, data: deposit, message: 'Deposit confirmed successfully' });
+        .json({ success: true, data: deposit, message: 'Deposit approved successfully' });
     } catch (error) {
-      console.error('Error in agentConfirmDeposit:', error);
-
-      if (error instanceof NotFoundError) {
-        return res.status(404).json({ error: error.message });
-      }
-      if (error instanceof ForbiddenError) {
-        return res.status(403).json({ error: error.message });
-      }
-      if (error instanceof ValidationError) {
-        return res.status(400).json({ error: error.message });
-      }
-
-      return res.status(500).json({ error: 'Internal server error' });
-    }
-  }
-
-  public static async userConfirmDeposit(req: Request, res: Response) {
-    try {
-      const depositId = req.params.id;
-      const userId = req.userId;
-
-      if (!userId) {
-        return res.status(401).json({ error: 'User not authenticated' });
-      }
-
-      if (!depositId) {
-        return res.status(400).json({ error: 'Deposit ID is required' });
-      }
-
-      const deposit = await DepositService.userConfirmDeposit({ depositId, userId });
-      return res
-        .status(200)
-        .json({ success: true, data: deposit, message: 'Deposit confirmed successfully' });
-    } catch (error) {
-      console.error('Error in userConfirmDeposit:', error);
+      console.error('Error in approveDeposit:', error);
 
       if (error instanceof NotFoundError) {
         return res.status(404).json({ error: error.message });

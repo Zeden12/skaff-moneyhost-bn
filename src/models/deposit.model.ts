@@ -5,10 +5,7 @@ export interface IDeposit extends Document {
   agentId: mongoose.Types.ObjectId;
   amount: number;
   status: 'pending' | 'approved' | 'rejected';
-  userConfirmed: boolean;
-  agentConfirmed: boolean;
-  userConfirmedAt?: Date;
-  agentConfirmedAt?: Date;
+  approvedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -19,10 +16,7 @@ const DepositSchema = new Schema(
     agentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Agent', required: true },
     amount: { type: Number, required: true },
     status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
-    userConfirmed: { type: Boolean, default: false },
-    agentConfirmed: { type: Boolean, default: false },
-    userConfirmedAt: { type: Date },
-    agentConfirmedAt: { type: Date },
+    approvedAt: { type: Date },
   },
   { timestamps: true }
 );
