@@ -4,6 +4,7 @@ import agentRoute from './agent.routes';
 import userRoute from './user.routes';
 import companyRoute from './company.routes';
 import depositRoutes from './deposit.routes';
+import withdrawalRoutes from './withdrawal.routes';
 
 const router = express.Router();
 
@@ -13,6 +14,7 @@ const routes = [
   { path: 'user', route: userRoute },
   { path: 'company', route: companyRoute },
   { path: 'deposit', route: depositRoutes },
+  { path: 'withdrawal', route: withdrawalRoutes },
 ];
 
 routes.forEach(({ path, route }) => {

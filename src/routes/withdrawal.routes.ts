@@ -1,0 +1,26 @@
+import express from 'express';
+import WithdrawalController from '../controllers/withdrawal.controller';
+import { protect } from '../middleware/auth.middleware';
+import { validateWithdrawal } from '../validations/transfer.validation';
+
+const router = express.Router();
+
+// User creates a withdrawal request
+router.post('/', protect, validateWithdrawal, WithdrawalController.createWithdrawal);
+
+// Agent approves the withdrawal (first step)
+router.post('/:id/approve-agent', protect, WithdrawalController.approveWithdrawalByAgent);
+
+// User approves the withdrawal (second step - completes the withdrawal)
+router.post('/:id/approve-user', protect, WithdrawalController.approveWithdrawalByUser);
+
+// Reject withdrawal (can be done by either agent or user)
+router.post('/:id/reject', protect, WithdrawalController.rejectWithdrawal);
+
+// Get user's withdrawals
+router.get('/user', protect, WithdrawalController.getUserWithdrawals);
+
+// Get agent's withdrawals
+router.get('/agent', protect, WithdrawalController.getAgentWithdrawals);
+
+export default router;
