@@ -12,16 +12,14 @@ export default class WithdrawalController {
         return res.status(401).json({ error: 'User not authenticated' });
       }
 
-      const { agentId, amount } = req.body;
+      const { agentUserId, amount } = req.body;
 
-      const withdrawal = await WithdrawalService.createWithdrawal({ userId, agentId, amount });
-      return res
-        .status(201)
-        .json({
-          success: true,
-          data: withdrawal,
-          message: 'Withdrawal request created successfully',
-        });
+      const withdrawal = await WithdrawalService.createWithdrawal({ userId, agentUserId, amount });
+      return res.status(201).json({
+        success: true,
+        data: withdrawal,
+        message: 'Withdrawal request created successfully',
+      });
     } catch (error) {
       console.error('Error creating withdrawal:', error);
 
@@ -189,6 +187,21 @@ export default class WithdrawalController {
       return res.status(200).json(result);
     } catch (error) {
       console.error('Error getting agent withdrawals:', error);
+      return res.status(500).json({ error: 'Internal server error' });
+    }
+  }
+
+  // Helper endpoint to get all agents for frontend dropdowns
+  public static async getAllAgents(req: Request, res: Response) {
+    try {
+      const agents = await WithdrawalService.getAllAgentsWithBusinessInfo();
+      return res.status(200).json({
+        success: true,
+        data: agents,
+        message: 'Agents retrieved successfully',
+      });
+    } catch (error) {
+      console.error('Error getting agents:', error);
       return res.status(500).json({ error: 'Internal server error' });
     }
   }

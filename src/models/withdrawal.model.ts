@@ -2,7 +2,7 @@ import mongoose, { Schema, Document } from 'mongoose';
 
 export interface IWithdrawal extends Document {
   userId: mongoose.Types.ObjectId;
-  agentId: mongoose.Types.ObjectId;
+  agentUserId: mongoose.Types.ObjectId; // This references the User ID where role='agent'
   amount: number;
   status: 'pending' | 'agent_approved' | 'user_approved' | 'completed' | 'rejected';
   agentApprovedAt?: Date;
@@ -15,7 +15,7 @@ export interface IWithdrawal extends Document {
 const WithdrawalSchema = new Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-    agentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Agent', required: true },
+    agentUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }, // References User where role='agent'
     amount: { type: Number, required: true },
     status: {
       type: String,

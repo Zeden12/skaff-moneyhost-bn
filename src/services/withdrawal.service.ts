@@ -1,4 +1,5 @@
 import Withdrawal, { IWithdrawal } from '../models/withdrawal.model';
+import User from '../models/user.model';
 import Agent from '../models/agent.model';
 import Wallet from '../models/wallet.model';
 import mongoose from 'mongoose';
@@ -8,7 +9,7 @@ import { NotFoundError } from '../errors/notfound.error';
 
 interface CreateWithdrawalInput {
   userId: string;
-  agentId: string;
+  agentUserId: string; // This is the User ID of the agent (not Agent table ID)
   amount: number;
 }
 
@@ -21,10 +22,10 @@ interface ApproveWithdrawalInput {
 export default class WithdrawalService {
   public static async createWithdrawal({
     userId,
-    agentId,
+    agentUserId,
     amount,
   }: CreateWithdrawalInput): Promise<IWithdrawal> {
-    if (!userId || !agentId || !amount || amount <= 0) {
+    if (!userId || !agentUserId || !amount || amount <= 0) {
       throw new ValidationError('Invalid withdrawal data');
     }
 
@@ -42,15 +43,15 @@ export default class WithdrawalService {
       throw new ValidationError('Insufficient balance for withdrawal');
     }
 
-    // Verify agent exists
-    const agent = await Agent.findById(agentId);
-    if (!agent) {
-      throw new NotFoundError('Agent not found');
+    // Verify agent exists and has agent role
+    const agentUser = await User.findById(agentUserId);
+    if (!agentUser || agentUser.role !== 'agent') {
+      throw new NotFoundError('Agent not found or invalid role');
     }
 
     const withdrawal = await Withdrawal.create({
       userId,
-      agentId,
+      agentUserId,
       amount,
       status: 'pending',
     });
@@ -70,8 +71,8 @@ export default class WithdrawalService {
 
     // Check authorization based on role
     if (approverRole === 'agent') {
-      const agent = await Agent.findById(withdrawal.agentId);
-      if (!agent || !agent.user || !agent.user.equals(approverId)) {
+      // For agent approval, check if the approver is the agent assigned to this withdrawal
+      if (!withdrawal.agentUserId.equals(approverId)) {
         throw new ForbiddenError('Not authorized to approve this withdrawal');
       }
 
@@ -153,10 +154,9 @@ export default class WithdrawalService {
       throw new NotFoundError('Withdrawal not found');
     }
 
-    // Check authorization
+    // Check authorization - simplified since we're using User IDs directly
     if (rejectorRole === 'agent') {
-      const agent = await Agent.findById(withdrawal.agentId);
-      if (!agent || !agent.user || !agent.user.equals(rejectorId)) {
+      if (!withdrawal.agentUserId.equals(rejectorId)) {
         throw new ForbiddenError('Not authorized to reject this withdrawal');
       }
     } else if (rejectorRole === 'user') {
@@ -182,7 +182,10 @@ export default class WithdrawalService {
 
     const [withdrawals, total] = await Promise.all([
       Withdrawal.find({ userId })
-        .populate('agentId', 'branchName location')
+        .populate({
+          path: 'agentUserId',
+          select: 'firstName lastName email',
+        })
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit),
@@ -199,16 +202,20 @@ export default class WithdrawalService {
     };
   }
 
-  public static async getAgentWithdrawals(agentId: string, page: number = 1, limit: number = 10) {
+  public static async getAgentWithdrawals(
+    agentUserId: string,
+    page: number = 1,
+    limit: number = 10
+  ) {
     const skip = (page - 1) * limit;
 
     const [withdrawals, total] = await Promise.all([
-      Withdrawal.find({ agentId })
+      Withdrawal.find({ agentUserId })
         .populate('userId', 'firstName lastName email')
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit),
-      Withdrawal.countDocuments({ agentId }),
+      Withdrawal.countDocuments({ agentUserId }),
     ]);
 
     return {
@@ -219,5 +226,35 @@ export default class WithdrawalService {
       totalPages: Math.ceil(total / limit),
       total,
     };
+  }
+
+  // Helper method to get agent business info by User ID
+  public static async getAgentBusinessInfo(agentUserId: string) {
+    const agentInfo = await Agent.findOne({ user: agentUserId });
+    return agentInfo;
+  }
+
+  // Helper method to get all agents (returns User objects with agent role + business info)
+  public static async getAllAgentsWithBusinessInfo() {
+    const agents = await User.find({ role: 'agent' }).select('firstName lastName email _id');
+
+    // Get business info for each agent
+    const agentsWithBusinessInfo = await Promise.all(
+      agents.map(async (agent) => {
+        const businessInfo = await Agent.findOne({ user: agent._id });
+        return {
+          ...agent.toObject(),
+          businessInfo: businessInfo
+            ? {
+                branchName: businessInfo.branchName,
+                location: businessInfo.location,
+                phone: businessInfo.phone,
+              }
+            : null,
+        };
+      })
+    );
+
+    return agentsWithBusinessInfo;
   }
 }

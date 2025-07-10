@@ -23,4 +23,7 @@ router.get('/user', protect, WithdrawalController.getUserWithdrawals);
 // Get agent's withdrawals
 router.get('/agent', protect, WithdrawalController.getAgentWithdrawals);
 
+// Get all agents for frontend dropdowns
+router.get('/agents', protect, WithdrawalController.getAllAgents);
+
 export default router;

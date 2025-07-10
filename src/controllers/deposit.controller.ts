@@ -12,14 +12,22 @@ export default class DepositController {
         return res.status(401).json({ error: 'User not authenticated' });
       }
 
-      const { agentId, amount } = req.body;
+      const { agentUserId, amount } = req.body;
 
-      const deposit = await DepositService.createDeposit({ userId, agentId, amount });
+      const deposit = await DepositService.createDeposit({ userId, agentUserId, amount });
       return res
         .status(201)
         .json({ success: true, data: deposit, message: 'Deposit initiated successfully' });
     } catch (error) {
       console.error('Error creating deposit:', error);
+
+      if (error instanceof ValidationError) {
+        return res.status(400).json({ error: error.message });
+      }
+      if (error instanceof NotFoundError) {
+        return res.status(404).json({ error: error.message });
+      }
+
       return res.status(500).json({ error: (error as Error).message || 'Internal server error' });
     }
   }
@@ -27,9 +35,9 @@ export default class DepositController {
   public static async approveDeposit(req: Request, res: Response) {
     try {
       const depositId = req.params.id;
-      const agentId = req.userId;
+      const agentUserId = req.userId;
 
-      if (!agentId) {
+      if (!agentUserId) {
         return res.status(401).json({ error: 'Agent not authenticated' });
       }
 
@@ -37,7 +45,7 @@ export default class DepositController {
         return res.status(400).json({ error: 'Invalid deposit ID' });
       }
 
-      const deposit = await DepositService.approveDeposit({ depositId, agentId });
+      const deposit = await DepositService.approveDeposit({ depositId, agentUserId });
       return res
         .status(200)
         .json({ success: true, data: deposit, message: 'Deposit approved successfully' });
@@ -60,16 +68,18 @@ export default class DepositController {
 
   public static async adminCreditAgent(req: Request, res: Response) {
     try {
-      const { agentId, amount } = req.body;
+      const { agentUserId, amount } = req.body;
 
       const parsedAmount = Number(amount);
 
-      if (!agentId || isNaN(parsedAmount) || parsedAmount <= 0) {
-        return res.status(400).json({ error: 'agentId and positive numeric amount are required' });
+      if (!agentUserId || isNaN(parsedAmount) || parsedAmount <= 0) {
+        return res
+          .status(400)
+          .json({ error: 'agentUserId and positive numeric amount are required' });
       }
 
       const result = await DepositService.adminCreditAgent({
-        agentId,
+        agentUserId,
         amount: parsedAmount,
       });
 
