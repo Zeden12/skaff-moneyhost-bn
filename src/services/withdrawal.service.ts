@@ -16,7 +16,7 @@ interface CreateWithdrawalInput {
 interface ApproveWithdrawalInput {
   withdrawalId: string;
   approverId: string;
-  approverRole: 'user' | 'agent';
+  approverRole: 'user' | 'agent' | 'admin';
 }
 
 export default class WithdrawalService {
@@ -69,39 +69,53 @@ export default class WithdrawalService {
       throw new NotFoundError('Withdrawal not found');
     }
 
-    // Check authorization based on role
     if (approverRole === 'agent') {
-      // For agent approval, check if the approver is the agent assigned to this withdrawal
       if (!withdrawal.agentUserId.equals(approverId)) {
         throw new ForbiddenError('Not authorized to approve this withdrawal');
       }
-
       if (withdrawal.status !== 'pending') {
         throw new ValidationError(
           `Withdrawal cannot be approved by agent at this stage (status: ${withdrawal.status})`
         );
       }
-
       withdrawal.status = 'agent_approved';
       withdrawal.agentApprovedAt = new Date();
-    } else if (approverRole === 'user') {
-      if (!withdrawal.userId.equals(approverId)) {
-        throw new ForbiddenError('Not authorized to approve this withdrawal');
-      }
-
+    } else if (approverRole === 'admin') {
+      // Admin approval step
       if (withdrawal.status !== 'agent_approved') {
         throw new ValidationError('Withdrawal must be approved by agent first');
       }
-
-      withdrawal.status = 'user_approved';
-      withdrawal.userApprovedAt = new Date();
-
-      // Process the withdrawal - deduct money from user's wallet
-      await this.processWithdrawal(withdrawal);
+      withdrawal.status = 'admin_approved';
+      withdrawal.adminApprovedAt = new Date();
     } else {
       throw new ValidationError('Invalid approver role');
     }
+    await withdrawal.save();
+    return withdrawal;
+  }
 
+  public static async confirmWithdrawalReceipt({
+    withdrawalId,
+    userId,
+  }: {
+    withdrawalId: string;
+    userId: string;
+  }): Promise<IWithdrawal> {
+    const withdrawal = await Withdrawal.findById(withdrawalId);
+    if (!withdrawal) {
+      throw new NotFoundError('Withdrawal not found');
+    }
+    if (!withdrawal.userId.equals(userId)) {
+      throw new ForbiddenError('Not authorized to confirm this withdrawal');
+    }
+    if (withdrawal.status !== 'admin_approved') {
+      throw new ValidationError('Withdrawal must be approved by admin first');
+    }
+    withdrawal.status = 'completed';
+    withdrawal.userConfirmedAt = new Date();
+    withdrawal.completedAt = new Date();
+    // Process the withdrawal - deduct money from user's wallet
+    await this.processWithdrawal(withdrawal);
     await withdrawal.save();
     return withdrawal;
   }
