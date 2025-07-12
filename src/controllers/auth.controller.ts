@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import AuthService from '../services/auth.service';
+import LogService from '../services/log.service';
 import {
   UserLoginInput,
   UserRegistrationInput,
@@ -15,6 +16,14 @@ export default class AuthController {
 
       const user = await AuthService.registerUser(userData);
 
+      // // Log user registration
+      // await LogService.logAuthAction({
+      //   action: 'USER_REGISTERED',
+      //   userId: (user as any)._id.toString(),
+      //   message: `User registered with email: ${userData.email}`,
+      //   req,
+      // });
+
       // Return user without password
       const userResponse = user.toObject();
       delete userResponse.password;
@@ -25,6 +34,14 @@ export default class AuthController {
         message: 'User registered successfully',
       });
     } catch (error) {
+      // Log registration failure
+      // await LogService.logAuthAction({
+      //   action: 'USER_REGISTRATION_FAILED',
+      //   level: 'error',
+      //   message: `Failed to register user with email: ${req.body.email} - ${(error as Error).message}`,
+      //   req,
+      // });
+
       if (error instanceof Error && error.message === 'User with this email already exists') {
         res.status(409).json({ success: false, error: error.message });
       } else {
@@ -39,6 +56,14 @@ export default class AuthController {
 
       const { user, token } = await AuthService.loginUser(loginData);
 
+      // Log successful login
+      await LogService.logAuthAction({
+        action: 'USER_LOGIN_SUCCESS',
+        userId: (user as any)._id.toString(),
+        message: `User logged in successfully: ${loginData.email}`,
+        req,
+      });
+
       // Set token in HTTP-only cookie
       res.cookie('token', token, tokenCookieConfig);
 
@@ -51,6 +76,14 @@ export default class AuthController {
         message: 'Login successful',
       });
     } catch (error) {
+      // Log login failure
+      // await LogService.logAuthAction({
+      //   action: 'USER_LOGIN_FAILED',
+      //   level: 'warning',
+      //   message: `Failed login attempt for email: ${req.body.email} - ${(error as Error).message}`,
+      //   req,
+      // });
+
       if (error instanceof Error) {
         if (error.message === 'Invalid credentials') {
           res.status(401).json({ success: false, error: error.message });
@@ -71,6 +104,18 @@ export default class AuthController {
 
   public static async logoutUser(req: Request, res: Response): Promise<void> {
     try {
+      const userId = (req as any).userId || (req.user as any)?._id;
+
+      // Log logout
+      if (userId) {
+        await LogService.logAuthAction({
+          action: 'USER_LOGOUT',
+          userId: userId.toString(),
+          message: `User logged out successfully`,
+          req,
+        });
+      }
+
       // Clear the token cookie
       res.clearCookie('token', clearCookieConfig);
 

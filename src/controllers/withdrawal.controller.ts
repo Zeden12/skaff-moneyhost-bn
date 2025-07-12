@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import WithdrawalService from '../services/withdrawal.service';
+import LogService from '../services/log.service';
 import { ForbiddenError } from '../errors/forbidden.error';
 import { ValidationError } from '../errors/validation.error';
 import { NotFoundError } from '../errors/notfound.error';
@@ -15,6 +16,19 @@ export default class WithdrawalController {
       const { agentUserId, amount } = req.body;
 
       const withdrawal = await WithdrawalService.createWithdrawal({ userId, agentUserId, amount });
+
+      // Log the withdrawal creation
+      await LogService.logWithdrawalAction({
+        action: 'WITHDRAWAL_CREATED',
+        withdrawalId: (withdrawal as any)._id.toString(),
+        userId,
+        agentId: agentUserId,
+        amount,
+        status: 'pending',
+        message: `Withdrawal of ${amount} created by user ${userId} for agent ${agentUserId}`,
+        req,
+      });
+
       return res.status(201).json({
         success: true,
         data: withdrawal,
@@ -22,6 +36,18 @@ export default class WithdrawalController {
       });
     } catch (error) {
       console.error('Error creating withdrawal:', error);
+
+      // Log the error
+      // await LogService.logWithdrawalAction({
+      //   action: 'WITHDRAWAL_CREATE_FAILED',
+      //   withdrawalId: '',
+      //   userId: req.userId,
+      //   agentId: req.body.agentUserId,
+      //   amount: req.body.amount,
+      //   level: 'error',
+      //   message: `Failed to create withdrawal: ${(error as Error).message}`,
+      //   req,
+      // });
 
       if (error instanceof ValidationError) {
         return res.status(400).json({ error: error.message });
@@ -53,11 +79,33 @@ export default class WithdrawalController {
         approverRole: 'agent',
       });
 
+      // Log the withdrawal approval by agent
+      await LogService.logWithdrawalAction({
+        action: 'WITHDRAWAL_APPROVED_BY_AGENT',
+        withdrawalId,
+        agentId,
+        userId: (withdrawal as any).userId,
+        amount: (withdrawal as any).amount,
+        status: 'agent_approved',
+        message: `Withdrawal ${withdrawalId} approved by agent ${agentId}`,
+        req,
+      });
+
       return res
         .status(200)
         .json({ success: true, data: withdrawal, message: 'Withdrawal approved by agent' });
     } catch (error) {
       console.error('Error in approveWithdrawalByAgent:', error);
+
+      // Log the error
+      // await LogService.logWithdrawalAction({
+      //   action: 'WITHDRAWAL_APPROVE_BY_AGENT_FAILED',
+      //   withdrawalId: req.params.id,
+      //   agentId: req.userId,
+      //   level: 'error',
+      //   message: `Failed to approve withdrawal by agent: ${(error as Error).message}`,
+      //   req,
+      // });
 
       if (error instanceof NotFoundError) {
         return res.status(404).json({ error: error.message });
@@ -92,11 +140,33 @@ export default class WithdrawalController {
         approverRole: 'user',
       });
 
+      // Log the withdrawal approval by user
+      await LogService.logWithdrawalAction({
+        action: 'WITHDRAWAL_APPROVED_BY_USER',
+        withdrawalId,
+        userId,
+        agentId: (withdrawal as any).agentUserId,
+        amount: (withdrawal as any).amount,
+        status: 'user_approved',
+        message: `Withdrawal ${withdrawalId} approved by user ${userId}`,
+        req,
+      });
+
       return res
         .status(200)
         .json({ success: true, data: withdrawal, message: 'Withdrawal completed successfully' });
     } catch (error) {
       console.error('Error in approveWithdrawalByUser:', error);
+
+      // Log the error
+      // await LogService.logWithdrawalAction({
+      //   action: 'WITHDRAWAL_APPROVE_BY_USER_FAILED',
+      //   withdrawalId: req.params.id,
+      //   userId: req.userId,
+      //   level: 'error',
+      //   message: `Failed to approve withdrawal by user: ${(error as Error).message}`,
+      //   req,
+      // });
 
       if (error instanceof NotFoundError) {
         return res.status(404).json({ error: error.message });
