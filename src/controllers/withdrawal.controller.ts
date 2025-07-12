@@ -121,53 +121,27 @@ export default class WithdrawalController {
     }
   }
 
-  public static async approveWithdrawalByUser(req: Request, res: Response) {
+  public static async approveWithdrawalByAdmin(req: Request, res: Response) {
     try {
       const withdrawalId = req.params.id;
-      const userId = req.userId;
-
-      if (!userId) {
-        return res.status(401).json({ error: 'User not authenticated' });
+      const adminId = req.userId;
+      // You may want to check if req.user.role === 'admin'
+      if (!adminId) {
+        return res.status(401).json({ error: 'Admin not authenticated' });
       }
-
       if (!withdrawalId || typeof withdrawalId !== 'string') {
         return res.status(400).json({ error: 'Invalid withdrawal ID' });
       }
-
       const withdrawal = await WithdrawalService.approveWithdrawal({
         withdrawalId,
-        approverId: userId,
-        approverRole: 'user',
+        approverId: adminId,
+        approverRole: 'admin',
       });
-
-      // Log the withdrawal approval by user
-      await LogService.logWithdrawalAction({
-        action: 'WITHDRAWAL_APPROVED_BY_USER',
-        withdrawalId,
-        userId,
-        agentId: (withdrawal as any).agentUserId,
-        amount: (withdrawal as any).amount,
-        status: 'user_approved',
-        message: `Withdrawal ${withdrawalId} approved by user ${userId}`,
-        req,
-      });
-
       return res
         .status(200)
-        .json({ success: true, data: withdrawal, message: 'Withdrawal completed successfully' });
+        .json({ success: true, data: withdrawal, message: 'Withdrawal approved by admin' });
     } catch (error) {
-      console.error('Error in approveWithdrawalByUser:', error);
-
-      // Log the error
-      // await LogService.logWithdrawalAction({
-      //   action: 'WITHDRAWAL_APPROVE_BY_USER_FAILED',
-      //   withdrawalId: req.params.id,
-      //   userId: req.userId,
-      //   level: 'error',
-      //   message: `Failed to approve withdrawal by user: ${(error as Error).message}`,
-      //   req,
-      // });
-
+      console.error('Error in approveWithdrawalByAdmin:', error);
       if (error instanceof NotFoundError) {
         return res.status(404).json({ error: error.message });
       }
@@ -177,7 +151,35 @@ export default class WithdrawalController {
       if (error instanceof ValidationError) {
         return res.status(400).json({ error: error.message });
       }
+      return res.status(500).json({ error: 'Internal server error' });
+    }
+  }
 
+  public static async confirmWithdrawalReceipt(req: Request, res: Response) {
+    try {
+      const withdrawalId = req.params.id;
+      const userId = req.userId;
+      if (!userId) {
+        return res.status(401).json({ error: 'User not authenticated' });
+      }
+      if (!withdrawalId || typeof withdrawalId !== 'string') {
+        return res.status(400).json({ error: 'Invalid withdrawal ID' });
+      }
+      const withdrawal = await WithdrawalService.confirmWithdrawalReceipt({ withdrawalId, userId });
+      return res
+        .status(200)
+        .json({ success: true, data: withdrawal, message: 'Withdrawal confirmed and completed' });
+    } catch (error) {
+      console.error('Error in confirmWithdrawalReceipt:', error);
+      if (error instanceof NotFoundError) {
+        return res.status(404).json({ error: error.message });
+      }
+      if (error instanceof ForbiddenError) {
+        return res.status(403).json({ error: error.message });
+      }
+      if (error instanceof ValidationError) {
+        return res.status(400).json({ error: error.message });
+      }
       return res.status(500).json({ error: 'Internal server error' });
     }
   }

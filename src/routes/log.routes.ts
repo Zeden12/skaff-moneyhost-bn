@@ -4,7 +4,6 @@ import { protect } from '../middleware/auth.middleware';
 
 const router = express.Router();
 
-// All log routes require authentication and admin role
 router.use(protect, (req, res, next) => {
   if (req.user?.role !== 'admin') {
     return res.status(403).json({

@@ -48,12 +48,9 @@ export default class LogService {
     req,
   }: LogInput): Promise<ILog> {
     try {
-      // Extract IP and User Agent from request if provided
       const finalIpAddress =
         ipAddress || req?.ip || req?.headers['x-forwarded-for'] || req?.connection?.remoteAddress;
       const finalUserAgent = userAgent || req?.headers['user-agent'];
-
-      // Prepare log data with proper ID handling
       const logData: any = {
         action,
         entity,
