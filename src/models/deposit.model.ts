@@ -2,13 +2,10 @@ import mongoose, { Schema, Document } from 'mongoose';
 
 export interface IDeposit extends Document {
   userId: mongoose.Types.ObjectId;
-  agentId: mongoose.Types.ObjectId;
+  agentUserId: mongoose.Types.ObjectId; // This references the User ID where role='agent'
   amount: number;
   status: 'pending' | 'approved' | 'rejected';
-  userConfirmed: boolean;
-  agentConfirmed: boolean;
-  userConfirmedAt?: Date;
-  agentConfirmedAt?: Date;
+  approvedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -16,13 +13,10 @@ export interface IDeposit extends Document {
 const DepositSchema = new Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-    agentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Agent', required: true },
+    agentUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }, // References User where role='agent'
     amount: { type: Number, required: true },
     status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
-    userConfirmed: { type: Boolean, default: false },
-    agentConfirmed: { type: Boolean, default: false },
-    userConfirmedAt: { type: Date },
-    agentConfirmedAt: { type: Date },
+    approvedAt: { type: Date },
   },
   { timestamps: true }
 );

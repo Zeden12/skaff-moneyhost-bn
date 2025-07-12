@@ -1,0 +1,232 @@
+import { Request, Response } from 'express';
+import WithdrawalService from '../services/withdrawal.service';
+import { ForbiddenError } from '../errors/forbidden.error';
+import { ValidationError } from '../errors/validation.error';
+import { NotFoundError } from '../errors/notfound.error';
+
+export default class WithdrawalController {
+  public static async createWithdrawal(req: Request, res: Response) {
+    try {
+      const userId = req.userId;
+      if (!userId) {
+        return res.status(401).json({ error: 'User not authenticated' });
+      }
+
+      const { agentUserId, amount } = req.body;
+
+      const withdrawal = await WithdrawalService.createWithdrawal({ userId, agentUserId, amount });
+      return res.status(201).json({
+        success: true,
+        data: withdrawal,
+        message: 'Withdrawal request created successfully',
+      });
+    } catch (error) {
+      console.error('Error creating withdrawal:', error);
+
+      if (error instanceof ValidationError) {
+        return res.status(400).json({ error: error.message });
+      }
+      if (error instanceof NotFoundError) {
+        return res.status(404).json({ error: error.message });
+      }
+
+      return res.status(500).json({ error: (error as Error).message || 'Internal server error' });
+    }
+  }
+
+  public static async approveWithdrawalByAgent(req: Request, res: Response) {
+    try {
+      const withdrawalId = req.params.id;
+      const agentId = req.userId;
+
+      if (!agentId) {
+        return res.status(401).json({ error: 'Agent not authenticated' });
+      }
+
+      if (!withdrawalId || typeof withdrawalId !== 'string') {
+        return res.status(400).json({ error: 'Invalid withdrawal ID' });
+      }
+
+      const withdrawal = await WithdrawalService.approveWithdrawal({
+        withdrawalId,
+        approverId: agentId,
+        approverRole: 'agent',
+      });
+
+      return res
+        .status(200)
+        .json({ success: true, data: withdrawal, message: 'Withdrawal approved by agent' });
+    } catch (error) {
+      console.error('Error in approveWithdrawalByAgent:', error);
+
+      if (error instanceof NotFoundError) {
+        return res.status(404).json({ error: error.message });
+      }
+      if (error instanceof ForbiddenError) {
+        return res.status(403).json({ error: error.message });
+      }
+      if (error instanceof ValidationError) {
+        return res.status(400).json({ error: error.message });
+      }
+
+      return res.status(500).json({ error: 'Internal server error' });
+    }
+  }
+
+  public static async approveWithdrawalByAdmin(req: Request, res: Response) {
+    try {
+      const withdrawalId = req.params.id;
+      const adminId = req.userId;
+      // You may want to check if req.user.role === 'admin'
+      if (!adminId) {
+        return res.status(401).json({ error: 'Admin not authenticated' });
+      }
+      if (!withdrawalId || typeof withdrawalId !== 'string') {
+        return res.status(400).json({ error: 'Invalid withdrawal ID' });
+      }
+      const withdrawal = await WithdrawalService.approveWithdrawal({
+        withdrawalId,
+        approverId: adminId,
+        approverRole: 'admin',
+      });
+      return res
+        .status(200)
+        .json({ success: true, data: withdrawal, message: 'Withdrawal approved by admin' });
+    } catch (error) {
+      console.error('Error in approveWithdrawalByAdmin:', error);
+      if (error instanceof NotFoundError) {
+        return res.status(404).json({ error: error.message });
+      }
+      if (error instanceof ForbiddenError) {
+        return res.status(403).json({ error: error.message });
+      }
+      if (error instanceof ValidationError) {
+        return res.status(400).json({ error: error.message });
+      }
+      return res.status(500).json({ error: 'Internal server error' });
+    }
+  }
+
+  public static async confirmWithdrawalReceipt(req: Request, res: Response) {
+    try {
+      const withdrawalId = req.params.id;
+      const userId = req.userId;
+      if (!userId) {
+        return res.status(401).json({ error: 'User not authenticated' });
+      }
+      if (!withdrawalId || typeof withdrawalId !== 'string') {
+        return res.status(400).json({ error: 'Invalid withdrawal ID' });
+      }
+      const withdrawal = await WithdrawalService.confirmWithdrawalReceipt({ withdrawalId, userId });
+      return res
+        .status(200)
+        .json({ success: true, data: withdrawal, message: 'Withdrawal confirmed and completed' });
+    } catch (error) {
+      console.error('Error in confirmWithdrawalReceipt:', error);
+      if (error instanceof NotFoundError) {
+        return res.status(404).json({ error: error.message });
+      }
+      if (error instanceof ForbiddenError) {
+        return res.status(403).json({ error: error.message });
+      }
+      if (error instanceof ValidationError) {
+        return res.status(400).json({ error: error.message });
+      }
+      return res.status(500).json({ error: 'Internal server error' });
+    }
+  }
+
+  public static async rejectWithdrawal(req: Request, res: Response) {
+    try {
+      const withdrawalId = req.params.id;
+      const userId = req.userId;
+      const userRole = req.user?.role;
+
+      if (!userId || !userRole) {
+        return res.status(401).json({ error: 'User not authenticated' });
+      }
+
+      if (!withdrawalId || typeof withdrawalId !== 'string') {
+        return res.status(400).json({ error: 'Invalid withdrawal ID' });
+      }
+
+      // Determine rejector role based on user's role
+      const rejectorRole = userRole === 'agent' ? 'agent' : 'user';
+
+      const withdrawal = await WithdrawalService.rejectWithdrawal(
+        withdrawalId,
+        userId,
+        rejectorRole
+      );
+
+      return res
+        .status(200)
+        .json({ success: true, data: withdrawal, message: 'Withdrawal rejected successfully' });
+    } catch (error) {
+      console.error('Error in rejectWithdrawal:', error);
+
+      if (error instanceof NotFoundError) {
+        return res.status(404).json({ error: error.message });
+      }
+      if (error instanceof ForbiddenError) {
+        return res.status(403).json({ error: error.message });
+      }
+      if (error instanceof ValidationError) {
+        return res.status(400).json({ error: error.message });
+      }
+
+      return res.status(500).json({ error: 'Internal server error' });
+    }
+  }
+
+  public static async getUserWithdrawals(req: Request, res: Response) {
+    try {
+      const userId = req.userId;
+      if (!userId) {
+        return res.status(401).json({ error: 'User not authenticated' });
+      }
+
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 10;
+
+      const result = await WithdrawalService.getUserWithdrawals(userId, page, limit);
+      return res.status(200).json(result);
+    } catch (error) {
+      console.error('Error getting user withdrawals:', error);
+      return res.status(500).json({ error: 'Internal server error' });
+    }
+  }
+
+  public static async getAgentWithdrawals(req: Request, res: Response) {
+    try {
+      const agentId = req.userId;
+      if (!agentId) {
+        return res.status(401).json({ error: 'Agent not authenticated' });
+      }
+
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 10;
+
+      const result = await WithdrawalService.getAgentWithdrawals(agentId, page, limit);
+      return res.status(200).json(result);
+    } catch (error) {
+      console.error('Error getting agent withdrawals:', error);
+      return res.status(500).json({ error: 'Internal server error' });
+    }
+  }
+
+  // Helper endpoint to get all agents for frontend dropdowns
+  public static async getAllAgents(req: Request, res: Response) {
+    try {
+      const agents = await WithdrawalService.getAllAgentsWithBusinessInfo();
+      return res.status(200).json({
+        success: true,
+        data: agents,
+        message: 'Agents retrieved successfully',
+      });
+    } catch (error) {
+      console.error('Error getting agents:', error);
+      return res.status(500).json({ error: 'Internal server error' });
+    }
+  }
+}

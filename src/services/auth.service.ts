@@ -268,6 +268,11 @@ export default class AuthService {
       isEmailVerified: true,
       isVerified: true,
     });
+
+    const agentWallet = await Wallet.create({ ownerType: 'agent', ownerId: user._id, balance: 0 });
+    user.wallet = agentWallet._id as Types.ObjectId;
+    await user.save();
+
     // Link user to agent, clear invite token
     agent.user = user._id;
     agent.inviteToken = undefined;

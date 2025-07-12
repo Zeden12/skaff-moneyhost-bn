@@ -79,3 +79,23 @@ export const isAdmin = (req: Request, res: Response, next: NextFunction) => {
   }
   next();
 };
+
+export const isAgent = (req: Request, res: Response, next: NextFunction) => {
+  if (!req.user || req.user.role !== 'agent') {
+    return res.status(403).json({
+      success: false,
+      error: 'Agent access required',
+    });
+  }
+  next();
+};
+
+export const isUser = (req: Request, res: Response, next: NextFunction) => {
+  if (!req.user || req.user.role !== 'user') {
+    return res.status(403).json({
+      success: false,
+      error: 'User access required',
+    });
+  }
+  next();
+};
