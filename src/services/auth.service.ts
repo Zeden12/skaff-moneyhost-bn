@@ -12,6 +12,7 @@ export interface IUserRegistrationData {
   firstName: string;
   lastName: string;
   email: string;
+  phone: string;
   password: string;
   photoUrl?: string;
 }
@@ -26,6 +27,7 @@ export interface IUserResponseData {
   firstName: string;
   lastName: string;
   email: string;
+  phone: string;
   photoUrl?: string;
   role: 'user' | 'admin';
   wallet?: string | Types.ObjectId;
@@ -231,12 +233,14 @@ export default class AuthService {
     token,
     firstName,
     lastName,
+    phone,
     password,
   }: {
     agentId: string;
     token: string;
     firstName: string;
     lastName: string;
+    phone: string;
     password: string;
   }): Promise<IUser> {
     // Find agent
@@ -263,6 +267,7 @@ export default class AuthService {
       firstName,
       lastName,
       email: agent.email,
+      phone,
       password: hashedPassword,
       role: 'agent',
       isEmailVerified: true,
