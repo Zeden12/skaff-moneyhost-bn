@@ -16,14 +16,6 @@ export default class AuthController {
 
       const user = await AuthService.registerUser(userData);
 
-      // // Log user registration
-      // await LogService.logAuthAction({
-      //   action: 'USER_REGISTERED',
-      //   userId: (user as any)._id.toString(),
-      //   message: `User registered with email: ${userData.email}`,
-      //   req,
-      // });
-
       // Return user without password
       const userResponse = user.toObject();
       delete userResponse.password;
@@ -34,14 +26,6 @@ export default class AuthController {
         message: 'User registered successfully',
       });
     } catch (error) {
-      // Log registration failure
-      // await LogService.logAuthAction({
-      //   action: 'USER_REGISTRATION_FAILED',
-      //   level: 'error',
-      //   message: `Failed to register user with email: ${req.body.email} - ${(error as Error).message}`,
-      //   req,
-      // });
-
       if (error instanceof Error && error.message === 'User with this email already exists') {
         res.status(409).json({ success: false, error: error.message });
       } else {
@@ -76,14 +60,6 @@ export default class AuthController {
         message: 'Login successful',
       });
     } catch (error) {
-      // Log login failure
-      // await LogService.logAuthAction({
-      //   action: 'USER_LOGIN_FAILED',
-      //   level: 'warning',
-      //   message: `Failed login attempt for email: ${req.body.email} - ${(error as Error).message}`,
-      //   req,
-      // });
-
       if (error instanceof Error) {
         if (error.message === 'Invalid credentials') {
           res.status(401).json({ success: false, error: error.message });
@@ -161,7 +137,17 @@ export default class AuthController {
     try {
       const { email }: ForgotPasswordInput = req.body;
 
-      await AuthService.forgotPassword(email);
+      const user = await AuthService.forgotPassword(email);
+
+      // Log successful forgot password request
+      if (user) {
+        await LogService.logAuthAction({
+          action: 'FORGOT_PASSWORD_REQUEST',
+          userId: (user as any)._id.toString(),
+          message: `Password reset email sent to: ${email}`,
+          req,
+        });
+      }
 
       res.status(200).json({
         success: true,
@@ -212,7 +198,17 @@ export default class AuthController {
       const { token } = req.params;
       const { password }: UpdatePasswordInput = req.body;
 
-      await AuthService.resetPassword(token, password);
+      const user = await AuthService.resetPassword(token, password);
+
+      // Log successful password reset
+      if (user) {
+        await LogService.logAuthAction({
+          action: 'PASSWORD_RESET_SUCCESS',
+          userId: (user as any)._id.toString(),
+          message: `Password reset successfully for user`,
+          req,
+        });
+      }
 
       res.status(200).json({
         success: true,

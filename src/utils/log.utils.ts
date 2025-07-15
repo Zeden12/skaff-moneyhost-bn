@@ -1,9 +1,12 @@
 import LogService from '../services/log.service';
 import { Request } from 'express';
 
+/**
+ * Supported entity types: 'auth', 'deposit', 'withdrawal', 'system'
+ */
 export class LogUtils {
   /**
-   * Log user actions
+   * Log user actions (maps to auth entity for user-related actions)
    */
   static async logUserAction(
     action: string,
@@ -15,7 +18,7 @@ export class LogUtils {
     try {
       await LogService.createLog({
         action,
-        entity: 'user',
+        entity: 'auth',
         userId,
         message,
         metadata,
@@ -51,7 +54,7 @@ export class LogUtils {
   }
 
   /**
-   * Log agent actions
+   * Log agent actions (maps to system entity for agent-related actions)
    */
   static async logAgentAction(
     action: string,
@@ -63,7 +66,7 @@ export class LogUtils {
     try {
       await LogService.createLog({
         action,
-        entity: 'agent',
+        entity: 'system', // Changed from 'agent' to 'system'
         agentId,
         message,
         metadata,
@@ -99,7 +102,7 @@ export class LogUtils {
   }
 
   /**
-   * Log wallet transactions
+   * Log wallet transactions (maps to deposit/withdrawal entities based on transaction type)
    */
   static async logWalletTransaction(
     action: string,
@@ -111,9 +114,12 @@ export class LogUtils {
     req?: Request
   ) {
     try {
+      // Map wallet transactions to appropriate entities
+      const entity = transactionType === 'credit' ? 'deposit' : 'withdrawal';
+
       await LogService.createLog({
         action,
-        entity: 'wallet',
+        entity, // Changed from 'wallet' to 'deposit' or 'withdrawal'
         userId,
         message,
         metadata: {
@@ -208,6 +214,103 @@ export class LogUtils {
       });
     } catch (error) {
       console.error('Failed to log database operation:', error);
+    }
+  }
+
+  /**
+   * Log authentication success events
+   */
+  static async logAuthSuccess(
+    action:
+      | 'USER_LOGIN_SUCCESS'
+      | 'USER_LOGOUT'
+      | 'FORGOT_PASSWORD_REQUEST'
+      | 'PASSWORD_RESET_SUCCESS',
+    userId: string,
+    message: string,
+    metadata?: Record<string, any>,
+    req?: Request
+  ) {
+    try {
+      await LogService.createLog({
+        action,
+        entity: 'auth',
+        userId,
+        level: 'info',
+        message,
+        metadata,
+        req,
+      });
+    } catch (error) {
+      console.error('Failed to log auth success:', error);
+    }
+  }
+
+  /**
+   * Log successful deposit actions
+   */
+  static async logDepositSuccess(
+    action: 'DEPOSIT_CREATED' | 'DEPOSIT_APPROVED' | 'ADMIN_CREDIT_AGENT',
+    depositId: string,
+    userId?: string,
+    agentId?: string,
+    adminId?: string,
+    amount?: number,
+    message?: string,
+    req?: Request
+  ) {
+    try {
+      await LogService.createLog({
+        action,
+        entity: 'deposit',
+        entityId: depositId,
+        userId,
+        agentId,
+        adminId,
+        level: 'info',
+        message: message || `${action} - Deposit ${depositId}`,
+        metadata: {
+          amount,
+          type: 'deposit',
+        },
+        req,
+      });
+    } catch (error) {
+      console.error('Failed to log deposit success:', error);
+    }
+  }
+
+  /**
+   * Log successful withdrawal actions
+   */
+  static async logWithdrawalSuccess(
+    action: 'WITHDRAWAL_CREATED' | 'WITHDRAWAL_APPROVED_BY_AGENT' | 'WITHDRAWAL_APPROVED_BY_ADMIN',
+    withdrawalId: string,
+    userId?: string,
+    agentId?: string,
+    adminId?: string,
+    amount?: number,
+    message?: string,
+    req?: Request
+  ) {
+    try {
+      await LogService.createLog({
+        action,
+        entity: 'withdrawal',
+        entityId: withdrawalId,
+        userId,
+        agentId,
+        adminId,
+        level: 'info',
+        message: message || `${action} - Withdrawal ${withdrawalId}`,
+        metadata: {
+          amount,
+          type: 'withdrawal',
+        },
+        req,
+      });
+    } catch (error) {
+      console.error('Failed to log withdrawal success:', error);
     }
   }
 }

@@ -82,6 +82,61 @@ export default class LogController {
   }
 
   /**
+   * Get admin dashboard logs - only successful actions
+   */
+  public static async getAdminDashboardLogs(req: Request, res: Response): Promise<void> {
+    try {
+      const { page = 1, limit = 50, startDate, endDate, entity, action } = req.query;
+
+      const params = {
+        page: parseInt(page as string) || 1,
+        limit: Math.min(parseInt(limit as string) || 50, 100),
+        startDate: startDate ? new Date(startDate as string) : undefined,
+        endDate: endDate ? new Date(endDate as string) : undefined,
+        entity: entity as string,
+        action: action as string,
+      };
+
+      const result = await LogService.getAdminDashboardLogs(params);
+
+      res.status(200).json({
+        success: true,
+        data: result,
+        message: 'Admin dashboard logs retrieved successfully',
+      });
+    } catch (error) {
+      console.error('Error getting admin dashboard logs:', error);
+      res.status(500).json({
+        success: false,
+        error: 'Failed to retrieve admin dashboard logs',
+      });
+    }
+  }
+
+  /**
+   * Get admin activity summary
+   */
+  public static async getAdminActivitySummary(req: Request, res: Response): Promise<void> {
+    try {
+      const { days = 7 } = req.query;
+
+      const summary = await LogService.getAdminActivitySummary(parseInt(days as string) || 7);
+
+      res.status(200).json({
+        success: true,
+        data: summary,
+        message: 'Admin activity summary retrieved successfully',
+      });
+    } catch (error) {
+      console.error('Error getting admin activity summary:', error);
+      res.status(500).json({
+        success: false,
+        error: 'Failed to retrieve admin activity summary',
+      });
+    }
+  }
+
+  /**
    * Get critical logs for admin dashboard
    */
   public static async getCriticalLogs(req: Request, res: Response): Promise<void> {

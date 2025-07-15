@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 // Schema for log query parameters
 export const logQuerySchema = z.object({
-  entity: z.enum(['deposit', 'withdrawal', 'user', 'agent', 'auth', 'wallet', 'system']).optional(),
+  entity: z.enum(['deposit', 'withdrawal', 'auth', 'system']).optional(),
   level: z.enum(['info', 'warning', 'error', 'critical']).optional(),
   userId: z.string().optional(),
   adminId: z.string().optional(),
@@ -17,7 +17,7 @@ export const logQuerySchema = z.object({
 // Schema for entity logs
 export const entityLogSchema = z.object({
   entityId: z.string().min(1, 'Entity ID is required'),
-  entity: z.enum(['deposit', 'withdrawal', 'user', 'agent', 'auth', 'wallet', 'system']).optional(),
+  entity: z.enum(['deposit', 'withdrawal', 'auth', 'system']).optional(),
 });
 
 // Schema for critical logs

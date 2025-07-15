@@ -3,7 +3,7 @@ import { Request } from 'express';
 
 export interface LogInput {
   action: string;
-  entity: 'deposit' | 'withdrawal' | 'user' | 'agent' | 'auth' | 'wallet' | 'system';
+  entity: 'deposit' | 'withdrawal' | 'auth' | 'system';
   entityId?: string;
   userId?: string;
   adminId?: string;
@@ -316,7 +316,7 @@ export default class LogService {
   }
 
   /**
-   * Log authentication-related actions
+   * Log authentication-related actions (login, logout, forgot password, reset password)
    */
   public static async logAuthAction({
     action,
@@ -339,5 +339,161 @@ export default class LogService {
       message,
       req,
     });
+  }
+
+  /**
+   * Get admin dashboard logs - only successful actions
+   */
+  public static async getAdminDashboardLogs(params: {
+    page?: number;
+    limit?: number;
+    startDate?: Date;
+    endDate?: Date;
+    entity?: string;
+    action?: string;
+  }): Promise<{
+    logs: ILog[];
+    total: number;
+    page: number;
+    totalPages: number;
+  }> {
+    const { page = 1, limit = 50, startDate, endDate, entity, action } = params;
+
+    const query: any = {
+      level: 'info', // Only successful actions
+      action: {
+        $in: [
+          'USER_LOGIN_SUCCESS',
+          'USER_LOGOUT',
+          'FORGOT_PASSWORD_REQUEST',
+          'PASSWORD_RESET_SUCCESS',
+          'DEPOSIT_CREATED',
+          'DEPOSIT_APPROVED',
+          'ADMIN_CREDIT_AGENT',
+          'WITHDRAWAL_CREATED',
+          'WITHDRAWAL_APPROVED_BY_AGENT',
+          'WITHDRAWAL_APPROVED_BY_ADMIN',
+        ],
+      },
+    };
+
+    if (entity) query.entity = entity;
+    if (action) query.action = { $regex: action, $options: 'i' };
+
+    // Date range filter
+    if (startDate || endDate) {
+      query.timestamp = {};
+      if (startDate) query.timestamp.$gte = startDate;
+      if (endDate) query.timestamp.$lte = endDate;
+    }
+
+    const skip = (page - 1) * limit;
+
+    const [logs, total] = await Promise.all([
+      Log.find(query)
+        .sort({ timestamp: -1 })
+        .skip(skip)
+        .limit(limit)
+        .populate('userId', 'firstName lastName email role')
+        .populate('adminId', 'firstName lastName email role')
+        .populate('agentId', 'firstName lastName email role')
+        .lean(),
+      Log.countDocuments(query),
+    ]);
+
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+      logs,
+      total,
+      page,
+      totalPages,
+    };
+  }
+
+  /**
+   * Get activity summary for admin dashboard
+   */
+  public static async getAdminActivitySummary(days = 7): Promise<{
+    totalLogins: number;
+    totalLogouts: number;
+    totalPasswordResets: number;
+    totalDeposits: number;
+    totalWithdrawals: number;
+    totalTransactions: number;
+    recentActivity: ILog[];
+  }> {
+    try {
+      const startDate = new Date();
+      startDate.setDate(startDate.getDate() - days);
+
+      const [
+        totalLogins,
+        totalLogouts,
+        totalPasswordResets,
+        totalDeposits,
+        totalWithdrawals,
+        recentActivity,
+      ] = await Promise.all([
+        Log.countDocuments({
+          action: 'USER_LOGIN_SUCCESS',
+          timestamp: { $gte: startDate },
+        }),
+        Log.countDocuments({
+          action: 'USER_LOGOUT',
+          timestamp: { $gte: startDate },
+        }),
+        Log.countDocuments({
+          action: { $in: ['FORGOT_PASSWORD_REQUEST', 'PASSWORD_RESET_SUCCESS'] },
+          timestamp: { $gte: startDate },
+        }),
+        Log.countDocuments({
+          entity: 'deposit',
+          level: 'info',
+          timestamp: { $gte: startDate },
+        }),
+        Log.countDocuments({
+          entity: 'withdrawal',
+          level: 'info',
+          timestamp: { $gte: startDate },
+        }),
+        Log.find({
+          level: 'info',
+          action: {
+            $in: [
+              'USER_LOGIN_SUCCESS',
+              'USER_LOGOUT',
+              'FORGOT_PASSWORD_REQUEST',
+              'PASSWORD_RESET_SUCCESS',
+              'DEPOSIT_CREATED',
+              'DEPOSIT_APPROVED',
+              'WITHDRAWAL_CREATED',
+              'WITHDRAWAL_APPROVED_BY_AGENT',
+              'WITHDRAWAL_APPROVED_BY_ADMIN',
+            ],
+          },
+          timestamp: { $gte: startDate },
+        })
+          .sort({ timestamp: -1 })
+          .limit(20)
+          .populate('userId', 'firstName lastName email role')
+          .populate('adminId', 'firstName lastName email role')
+          .populate('agentId', 'firstName lastName email role')
+          .lean(),
+      ]);
+
+      return {
+        totalLogins,
+        totalLogouts,
+        totalPasswordResets,
+        totalDeposits,
+        totalWithdrawals,
+        totalTransactions: totalDeposits + totalWithdrawals,
+        recentActivity,
+      };
+    } catch (error) {
+      console.error('Failed to get admin activity summary:', error);
+      throw error;
+    }
   }
 }

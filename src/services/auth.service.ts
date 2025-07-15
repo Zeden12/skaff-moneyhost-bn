@@ -134,7 +134,7 @@ export default class AuthService {
     }
   }
 
-  public static async forgotPassword(email: string): Promise<void> {
+  public static async forgotPassword(email: string): Promise<IUser | null> {
     try {
       const user = await User.findOne({ email });
       if (!user) {
@@ -160,6 +160,8 @@ export default class AuthService {
 
       // Send email with reset token
       await emailService.sendPasswordResetEmail(user.email, resetToken);
+
+      return user;
     } catch (error) {
       throw error;
     }
@@ -186,7 +188,7 @@ export default class AuthService {
     }
   }
 
-  public static async resetPassword(token: string, password: string): Promise<void> {
+  public static async resetPassword(token: string, password: string): Promise<IUser> {
     try {
       // Find user with the token
       const user = await this.validateResetToken(token);
@@ -203,6 +205,8 @@ export default class AuthService {
       user.resetPasswordExpires = undefined;
 
       await user.save();
+
+      return user;
     } catch (error) {
       throw error;
     }

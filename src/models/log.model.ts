@@ -3,7 +3,7 @@ import mongoose, { Schema, Document } from 'mongoose';
 export interface ILog extends Document {
   _id: mongoose.Types.ObjectId;
   action: string;
-  entity: 'deposit' | 'withdrawal' | 'user' | 'agent' | 'auth' | 'wallet' | 'system';
+  entity: 'deposit' | 'withdrawal' | 'auth' | 'system';
   entityId?: string;
   userId?: mongoose.Types.ObjectId | string;
   adminId?: mongoose.Types.ObjectId | string;
@@ -28,7 +28,7 @@ const LogSchema = new Schema(
     entity: {
       type: String,
       required: true,
-      enum: ['deposit', 'withdrawal', 'user', 'agent', 'auth', 'wallet', 'system'],
+      enum: ['deposit', 'withdrawal', 'auth', 'system'],
       index: true,
     },
     entityId: {

@@ -35,18 +35,6 @@ export default class DepositController {
     } catch (error) {
       console.error('Error creating deposit:', error);
 
-      // Log the error
-      // await LogService.logDepositAction({
-      //   action: 'DEPOSIT_CREATE_FAILED',
-      //   depositId: '',
-      //   userId: req.userId,
-      //   agentId: req.body.agentUserId,
-      //   amount: req.body.amount,
-      //   level: 'error',
-      //   message: `Failed to create deposit: ${(error as Error).message}`,
-      //   req,
-      // });
-
       if (error instanceof ValidationError) {
         return res.status(400).json({ error: error.message });
       }
@@ -91,16 +79,6 @@ export default class DepositController {
     } catch (error) {
       console.error('Error in approveDeposit:', error);
 
-      // Log the error
-      // await LogService.logDepositAction({
-      //   action: 'DEPOSIT_APPROVE_FAILED',
-      //   depositId: req.params.id,
-      //   agentId: req.userId,
-      //   level: 'error',
-      //   message: `Failed to approve deposit: ${(error as Error).message}`,
-      //   req,
-      // });
-
       if (error instanceof NotFoundError) {
         return res.status(404).json({ error: error.message });
       }
@@ -112,57 +90,6 @@ export default class DepositController {
       }
 
       return res.status(500).json({ error: 'Internal server error' });
-    }
-  }
-
-  public static async adminCreditAgent(req: Request, res: Response) {
-    try {
-      const { agentUserId, amount } = req.body;
-
-      const parsedAmount = Number(amount);
-
-      if (!agentUserId || isNaN(parsedAmount) || parsedAmount <= 0) {
-        return res
-          .status(400)
-          .json({ error: 'agentUserId and positive numeric amount are required' });
-      }
-
-      const result = await DepositService.adminCreditAgent({
-        agentUserId,
-        amount: parsedAmount,
-      });
-
-      // Log the admin credit action
-      await LogService.logDepositAction({
-        action: 'ADMIN_CREDIT_AGENT',
-        depositId: (result as any)._id?.toString() || '',
-        adminId: req.userId,
-        agentId: agentUserId,
-        amount: parsedAmount,
-        status: 'completed',
-        message: `Admin ${req.userId} credited agent ${agentUserId} with ${parsedAmount}`,
-        req,
-      });
-
-      return res
-        .status(200)
-        .json({ success: true, data: result, message: 'Agent credited successfully' });
-    } catch (error) {
-      console.error('Error in adminCreditAgent:', error);
-
-      // Log the error
-      // await LogService.logDepositAction({
-      //   action: 'ADMIN_CREDIT_AGENT_FAILED',
-      //   depositId: '',
-      //   adminId: req.userId,
-      //   agentId: req.body.agentUserId,
-      //   amount: req.body.amount,
-      //   level: 'error',
-      //   message: `Failed to credit agent: ${(error as Error).message}`,
-      //   req,
-      // });
-
-      return res.status(500).json({ error: (error as Error).message || 'Internal server error' });
     }
   }
 }

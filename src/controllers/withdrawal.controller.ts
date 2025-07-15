@@ -37,18 +37,6 @@ export default class WithdrawalController {
     } catch (error) {
       console.error('Error creating withdrawal:', error);
 
-      // Log the error
-      // await LogService.logWithdrawalAction({
-      //   action: 'WITHDRAWAL_CREATE_FAILED',
-      //   withdrawalId: '',
-      //   userId: req.userId,
-      //   agentId: req.body.agentUserId,
-      //   amount: req.body.amount,
-      //   level: 'error',
-      //   message: `Failed to create withdrawal: ${(error as Error).message}`,
-      //   req,
-      // });
-
       if (error instanceof ValidationError) {
         return res.status(400).json({ error: error.message });
       }
@@ -97,16 +85,6 @@ export default class WithdrawalController {
     } catch (error) {
       console.error('Error in approveWithdrawalByAgent:', error);
 
-      // Log the error
-      // await LogService.logWithdrawalAction({
-      //   action: 'WITHDRAWAL_APPROVE_BY_AGENT_FAILED',
-      //   withdrawalId: req.params.id,
-      //   agentId: req.userId,
-      //   level: 'error',
-      //   message: `Failed to approve withdrawal by agent: ${(error as Error).message}`,
-      //   req,
-      // });
-
       if (error instanceof NotFoundError) {
         return res.status(404).json({ error: error.message });
       }
@@ -137,6 +115,19 @@ export default class WithdrawalController {
         approverId: adminId,
         approverRole: 'admin',
       });
+
+      // Log the withdrawal approval by admin
+      await LogService.logWithdrawalAction({
+        action: 'WITHDRAWAL_APPROVED_BY_ADMIN',
+        withdrawalId,
+        adminId,
+        userId: (withdrawal as any).userId,
+        amount: (withdrawal as any).amount,
+        status: 'admin_approved',
+        message: `Withdrawal ${withdrawalId} approved by admin ${adminId}`,
+        req,
+      });
+
       return res
         .status(200)
         .json({ success: true, data: withdrawal, message: 'Withdrawal approved by admin' });
