@@ -256,12 +256,13 @@ export default class AuthController {
 
   public static async registerAgent(req: Request, res: Response): Promise<void> {
     try {
-      const { agentId, token, firstName, lastName, password } = req.body;
+      const { agentId, token, firstName, lastName, phone, password } = req.body;
       const user = await AuthService.registerAgent({
         agentId,
         token,
         firstName,
         lastName,
+        phone,
         password,
       });
       const userResponse = user.toObject();

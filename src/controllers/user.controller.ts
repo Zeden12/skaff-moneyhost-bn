@@ -64,4 +64,36 @@ export default class UserController {
       res.status(500).json({ success: false, error: 'Failed to fetch banned users' });
     }
   }
+
+  public static async verifyUser(req: Request, res: Response): Promise<void> {
+    try {
+      const userId = req.params.id;
+      await UserService.verifyUserById(userId);
+      res.status(200).json({ success: true, message: 'User verified successfully' });
+    } catch (error) {
+      res.status(500).json({ success: false, error: 'Failed to verify user' });
+    }
+  }
+
+  public static async getAllPendingUsers(req: Request, res: Response): Promise<void> {
+    try {
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 10;
+      const users = await UserService.getAllPendingUsers(page, limit);
+      res.status(200).json(users);
+    } catch (error) {
+      res.status(500).json({ success: false, error: 'Failed to fetch pending users' });
+    }
+  }
+
+  public static async getAllVerifiedUsers(req: Request, res: Response): Promise<void> {
+    try {
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 10;
+      const users = await UserService.getAllVerifiedUsers(page, limit);
+      res.status(200).json(users);
+    } catch (error) {
+      res.status(500).json({ success: false, error: 'Failed to fetch verified users' });
+    }
+  }
 }

@@ -6,6 +6,7 @@ export const userRegistrationSchema = z.object({
   firstName: z.string().min(2, { message: 'First name must be at least 2 characters' }),
   lastName: z.string().min(2, { message: 'Last name must be at least 2 characters' }),
   email: z.string().email({ message: 'Invalid email address' }),
+  phone: z.string().min(10, { message: 'Phone number must be at least 10 characters' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters' }),
   photoUrl: z.string().url({ message: 'Invalid URL format' }).optional(),
 });
@@ -48,6 +49,7 @@ export const agentRegistrationSchema = z.object({
   token: z.string().min(1, { message: 'Token is required' }),
   firstName: z.string().min(2, { message: 'First name must be at least 2 characters' }),
   lastName: z.string().min(2, { message: 'Last name must be at least 2 characters' }),
+  phone: z.string().min(10, { message: 'Phone number must be at least 10 characters' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters' }),
 });
 

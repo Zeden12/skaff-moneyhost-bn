@@ -11,4 +11,9 @@ router.patch('/ban/:id', protect, isAdmin, UserController.banUser);
 router.patch('/unban/:id', protect, isAdmin, UserController.unbanUser);
 router.get('/banned', protect, isAdmin, UserController.getAllBannedUsers);
 
+// Admin verification routes
+router.patch('/verify/:id', protect, isAdmin, UserController.verifyUser);
+router.get('/pending', protect, isAdmin, UserController.getAllPendingUsers);
+router.get('/verified', protect, isAdmin, UserController.getAllVerifiedUsers);
+
 export default router;
