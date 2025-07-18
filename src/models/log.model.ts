@@ -2,17 +2,18 @@ import mongoose, { Schema, Document } from 'mongoose';
 
 export interface ILog extends Document {
   _id: mongoose.Types.ObjectId;
-  action: string;
-  entity: 'deposit' | 'withdrawal' | 'auth' | 'system';
-  entityId?: string;
-  userId?: mongoose.Types.ObjectId | string;
-  adminId?: mongoose.Types.ObjectId | string;
-  agentId?: mongoose.Types.ObjectId | string;
-  level: 'info' | 'warning' | 'error' | 'critical';
+  actionType: string;
+  performedBy: {
+    email: string;
+    role: 'ADMIN' | 'USER' | 'AGENT' | 'COMPANY';
+  };
+  target: {
+    email: string | null;
+    role: 'ADMIN' | 'USER' | 'AGENT' | 'COMPANY';
+    name: string | null;
+  };
   message: string;
-  metadata?: Record<string, any>;
-  ipAddress?: string;
-  userAgent?: string;
+  details: Record<string, any> | string | null;
   timestamp: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -20,50 +21,49 @@ export interface ILog extends Document {
 
 const LogSchema = new Schema(
   {
-    action: {
+    actionType: {
       type: String,
       required: true,
       index: true,
     },
-    entity: {
-      type: String,
-      required: true,
-      enum: ['deposit', 'withdrawal', 'auth', 'system'],
-      index: true,
+    performedBy: {
+      email: {
+        type: String,
+        required: true,
+        index: true,
+      },
+      role: {
+        type: String,
+        required: true,
+        enum: ['ADMIN', 'USER', 'AGENT', 'COMPANY'],
+        index: true,
+      },
     },
-    entityId: {
-      type: String,
-      index: true,
-    },
-    userId: {
-      type: mongoose.Schema.Types.Mixed,
-      index: true,
-    },
-    adminId: {
-      type: mongoose.Schema.Types.Mixed,
-      index: true,
-    },
-    agentId: {
-      type: mongoose.Schema.Types.Mixed,
-      index: true,
-    },
-    level: {
-      type: String,
-      required: true,
-      enum: ['info', 'warning', 'error', 'critical'],
-      default: 'info',
-      index: true,
+    target: {
+      email: {
+        type: String,
+        default: null,
+        index: true,
+      },
+      role: {
+        type: String,
+        required: true,
+        enum: ['ADMIN', 'USER', 'AGENT', 'COMPANY'],
+        index: true,
+      },
+      name: {
+        type: String,
+        default: null,
+      },
     },
     message: {
       type: String,
       required: true,
     },
-    metadata: {
+    details: {
       type: Schema.Types.Mixed,
-      default: {},
+      default: null,
     },
-    ipAddress: String,
-    userAgent: String,
     timestamp: {
       type: Date,
       default: Date.now,
@@ -76,9 +76,11 @@ const LogSchema = new Schema(
 );
 
 // Create compound indexes for better query performance
-LogSchema.index({ entity: 1, timestamp: -1 });
-LogSchema.index({ level: 1, timestamp: -1 });
-LogSchema.index({ userId: 1, timestamp: -1 });
-LogSchema.index({ action: 1, entity: 1, timestamp: -1 });
+LogSchema.index({ actionType: 1, timestamp: -1 });
+LogSchema.index({ 'performedBy.email': 1, timestamp: -1 });
+LogSchema.index({ 'target.email': 1, timestamp: -1 });
+LogSchema.index({ 'performedBy.role': 1, timestamp: -1 });
+LogSchema.index({ 'target.role': 1, timestamp: -1 });
+LogSchema.index({ timestamp: -1 });
 
 export default mongoose.model<ILog>('Log', LogSchema);

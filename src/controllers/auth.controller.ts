@@ -1,13 +1,13 @@
 import { Request, Response } from 'express';
 import AuthService from '../services/auth.service';
-import LogService from '../services/log.service';
 import {
-  UserLoginInput,
-  UserRegistrationInput,
   ForgotPasswordInput,
   UpdatePasswordInput,
+  UserLoginInput,
+  UserRegistrationInput,
 } from '../validations/auth.validation';
 import { tokenCookieConfig, clearCookieConfig } from '../config/cookie.config';
+import LogUtils from '../utils/log.utils';
 
 export default class AuthController {
   public static async registerUser(req: Request, res: Response): Promise<void> {
@@ -41,12 +41,19 @@ export default class AuthController {
       const { user, token } = await AuthService.loginUser(loginData);
 
       // Log successful login
-      await LogService.logAuthAction({
-        action: 'USER_LOGIN_SUCCESS',
-        userId: (user as any)._id.toString(),
-        message: `User logged in successfully: ${loginData.email}`,
-        req,
-      });
+      try {
+        await LogUtils.logUserLogin(
+          user.email,
+          user.role.toUpperCase() as 'ADMIN' | 'USER' | 'AGENT' | 'COMPANY',
+          {
+            loginTime: new Date(),
+            ipAddress: req.ip,
+            userAgent: req.get('User-Agent'),
+          }
+        );
+      } catch (logError) {
+        console.error('Failed to log user login:', logError);
+      }
 
       // Set token in HTTP-only cookie
       res.cookie('token', token, tokenCookieConfig);
@@ -80,16 +87,21 @@ export default class AuthController {
 
   public static async logoutUser(req: Request, res: Response): Promise<void> {
     try {
-      const userId = (req as any).userId || (req.user as any)?._id;
-
-      // Log logout
-      if (userId) {
-        await LogService.logAuthAction({
-          action: 'USER_LOGOUT',
-          userId: userId.toString(),
-          message: `User logged out successfully`,
-          req,
-        });
+      // Log logout if user is authenticated
+      if (req.user) {
+        try {
+          await LogUtils.logUserLogout(
+            req.user.email,
+            req.user.role.toUpperCase() as 'ADMIN' | 'USER' | 'AGENT' | 'COMPANY',
+            {
+              logoutTime: new Date(),
+              ipAddress: req.ip,
+              userAgent: req.get('User-Agent'),
+            }
+          );
+        } catch (logError) {
+          console.error('Failed to log user logout:', logError);
+        }
       }
 
       // Clear the token cookie
@@ -137,17 +149,7 @@ export default class AuthController {
     try {
       const { email }: ForgotPasswordInput = req.body;
 
-      const user = await AuthService.forgotPassword(email);
-
-      // Log successful forgot password request
-      if (user) {
-        await LogService.logAuthAction({
-          action: 'FORGOT_PASSWORD_REQUEST',
-          userId: (user as any)._id.toString(),
-          message: `Password reset email sent to: ${email}`,
-          req,
-        });
-      }
+      await AuthService.forgotPassword(email);
 
       res.status(200).json({
         success: true,
@@ -202,12 +204,19 @@ export default class AuthController {
 
       // Log successful password reset
       if (user) {
-        await LogService.logAuthAction({
-          action: 'PASSWORD_RESET_SUCCESS',
-          userId: (user as any)._id.toString(),
-          message: `Password reset successfully for user`,
-          req,
-        });
+        try {
+          await LogUtils.logPasswordReset(
+            user.email,
+            user.role.toUpperCase() as 'ADMIN' | 'USER' | 'AGENT' | 'COMPANY',
+            {
+              resetTime: new Date(),
+              ipAddress: req.ip,
+              userAgent: req.get('User-Agent'),
+            }
+          );
+        } catch (logError) {
+          console.error('Failed to log password reset:', logError);
+        }
       }
 
       res.status(200).json({
@@ -265,6 +274,29 @@ export default class AuthController {
         phone,
         password,
       });
+
+      // Log agent registration
+      try {
+        await LogUtils.logAction(
+          'Agent Registered',
+          user.email,
+          'AGENT',
+          user.email,
+          'AGENT',
+          `${firstName} ${lastName}`,
+          `Agent ${user.email} completed registration`,
+          {
+            registeredAt: new Date(),
+            agentId,
+            phone,
+            ipAddress: req.ip,
+            userAgent: req.get('User-Agent'),
+          }
+        );
+      } catch (logError) {
+        console.error('Failed to log agent registration:', logError);
+      }
+
       const userResponse = user.toObject();
       delete userResponse.password;
       res.status(201).json({

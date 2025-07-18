@@ -1,9 +1,10 @@
 import { Request, Response } from 'express';
 import WithdrawalService from '../services/withdrawal.service';
-import LogService from '../services/log.service';
 import { ForbiddenError } from '../errors/forbidden.error';
 import { ValidationError } from '../errors/validation.error';
 import { NotFoundError } from '../errors/notfound.error';
+import LogUtils from '../utils/log.utils';
+import User from '../models/user.model';
 
 export default class WithdrawalController {
   public static async createWithdrawal(req: Request, res: Response) {
@@ -17,17 +18,29 @@ export default class WithdrawalController {
 
       const withdrawal = await WithdrawalService.createWithdrawal({ userId, agentUserId, amount });
 
-      // Log the withdrawal creation
-      await LogService.logWithdrawalAction({
-        action: 'WITHDRAWAL_CREATED',
-        withdrawalId: (withdrawal as any)._id.toString(),
-        userId,
-        agentId: agentUserId,
-        amount,
-        status: 'pending',
-        message: `Withdrawal of ${amount} created by user ${userId} for agent ${agentUserId}`,
-        req,
-      });
+      // Log withdrawal creation
+      if (req.user) {
+        try {
+          // Get agent email from agentUserId
+          const agent = await User.findById(agentUserId).select('email firstName lastName');
+          const agentEmail = agent?.email || 'unknown';
+
+          await LogUtils.logWithdrawalCreation(
+            req.user.email,
+            agentEmail,
+            amount,
+            (withdrawal as any)._id.toString(),
+            {
+              createdAt: new Date(),
+              agentName: agent ? `${agent.firstName} ${agent.lastName}` : 'Unknown Agent',
+              ipAddress: req.ip,
+              userAgent: req.get('User-Agent'),
+            }
+          );
+        } catch (logError) {
+          console.error('Failed to log withdrawal creation:', logError);
+        }
+      }
 
       return res.status(201).json({
         success: true,
@@ -67,17 +80,33 @@ export default class WithdrawalController {
         approverRole: 'agent',
       });
 
-      // Log the withdrawal approval by agent
-      await LogService.logWithdrawalAction({
-        action: 'WITHDRAWAL_APPROVED_BY_AGENT',
-        withdrawalId,
-        agentId,
-        userId: (withdrawal as any).userId,
-        amount: (withdrawal as any).amount,
-        status: 'agent_approved',
-        message: `Withdrawal ${withdrawalId} approved by agent ${agentId}`,
-        req,
-      });
+      // Log withdrawal approval by agent
+      if (req.user) {
+        try {
+          // Get user email from withdrawal userId
+          const user = await User.findById((withdrawal as any).userId).select(
+            'email firstName lastName'
+          );
+          const userEmail = user?.email || 'unknown';
+
+          await LogUtils.logWithdrawalApproval(
+            req.user.email,
+            'AGENT',
+            userEmail,
+            (withdrawal as any).amount,
+            withdrawalId,
+            {
+              approvedByAgent: true,
+              approvedAt: new Date(),
+              userName: user ? `${user.firstName} ${user.lastName}` : 'Unknown User',
+              ipAddress: req.ip,
+              userAgent: req.get('User-Agent'),
+            }
+          );
+        } catch (logError) {
+          console.error('Failed to log withdrawal approval by agent:', logError);
+        }
+      }
 
       return res
         .status(200)
@@ -116,17 +145,33 @@ export default class WithdrawalController {
         approverRole: 'admin',
       });
 
-      // Log the withdrawal approval by admin
-      await LogService.logWithdrawalAction({
-        action: 'WITHDRAWAL_APPROVED_BY_ADMIN',
-        withdrawalId,
-        adminId,
-        userId: (withdrawal as any).userId,
-        amount: (withdrawal as any).amount,
-        status: 'admin_approved',
-        message: `Withdrawal ${withdrawalId} approved by admin ${adminId}`,
-        req,
-      });
+      // Log withdrawal approval by admin
+      if (req.user) {
+        try {
+          // Get user email from withdrawal userId
+          const user = await User.findById((withdrawal as any).userId).select(
+            'email firstName lastName'
+          );
+          const userEmail = user?.email || 'unknown';
+
+          await LogUtils.logWithdrawalApproval(
+            req.user.email,
+            'ADMIN',
+            userEmail,
+            (withdrawal as any).amount,
+            withdrawalId,
+            {
+              approvedByAdmin: true,
+              approvedAt: new Date(),
+              userName: user ? `${user.firstName} ${user.lastName}` : 'Unknown User',
+              ipAddress: req.ip,
+              userAgent: req.get('User-Agent'),
+            }
+          );
+        } catch (logError) {
+          console.error('Failed to log withdrawal approval by admin:', logError);
+        }
+      }
 
       return res
         .status(200)
@@ -197,6 +242,39 @@ export default class WithdrawalController {
         userId,
         rejectorRole
       );
+
+      // Log withdrawal rejection
+      if (req.user) {
+        try {
+          // Get user email from withdrawal userId
+          const user = await User.findById((withdrawal as any).userId).select(
+            'email firstName lastName'
+          );
+          const userEmail = user?.email || 'unknown';
+
+          await LogUtils.logAction(
+            'Withdrawal Rejected',
+            req.user.email,
+            req.user.role.toUpperCase() as 'ADMIN' | 'USER' | 'AGENT' | 'COMPANY',
+            userEmail,
+            'USER',
+            user ? `${user.firstName} ${user.lastName}` : null,
+            `${req.user.role} ${req.user.email} rejected withdrawal ${withdrawalId}`,
+            {
+              rejectedAt: new Date(),
+              rejectedBy: req.user.email,
+              rejectorRole,
+              reason: req.body.reason || 'No reason provided',
+              amount: (withdrawal as any).amount,
+              userName: user ? `${user.firstName} ${user.lastName}` : 'Unknown User',
+              ipAddress: req.ip,
+              userAgent: req.get('User-Agent'),
+            }
+          );
+        } catch (logError) {
+          console.error('Failed to log withdrawal rejection:', logError);
+        }
+      }
 
       return res
         .status(200)

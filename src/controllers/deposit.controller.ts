@@ -1,9 +1,10 @@
 import { Request, Response } from 'express';
 import DepositService from '../services/deposit.service';
-import LogService from '../services/log.service';
 import { ForbiddenError } from '../errors/forbidden.error';
 import { ValidationError } from '../errors/validation.error';
 import { NotFoundError } from '../errors/notfound.error';
+import LogUtils from '../utils/log.utils';
+import User from '../models/user.model';
 
 export default class DepositController {
   public static async createDeposit(req: Request, res: Response) {
@@ -17,17 +18,29 @@ export default class DepositController {
 
       const deposit = await DepositService.createDeposit({ userId, agentUserId, amount });
 
-      // Log the deposit creation
-      await LogService.logDepositAction({
-        action: 'DEPOSIT_CREATED',
-        depositId: (deposit as any)._id.toString(),
-        userId,
-        agentId: agentUserId,
-        amount,
-        status: 'pending',
-        message: `Deposit of ${amount} created by user ${userId} for agent ${agentUserId}`,
-        req,
-      });
+      // Log deposit creation
+      if (req.user) {
+        try {
+          // Get agent email from agentUserId
+          const agent = await User.findById(agentUserId).select('email firstName lastName');
+          const agentEmail = agent?.email || 'unknown';
+
+          await LogUtils.logDepositCreation(
+            req.user.email,
+            agentEmail,
+            amount,
+            (deposit as any)._id.toString(),
+            {
+              createdAt: new Date(),
+              agentName: agent ? `${agent.firstName} ${agent.lastName}` : 'Unknown Agent',
+              ipAddress: req.ip,
+              userAgent: req.get('User-Agent'),
+            }
+          );
+        } catch (logError) {
+          console.error('Failed to log deposit creation:', logError);
+        }
+      }
 
       return res
         .status(201)
@@ -61,17 +74,32 @@ export default class DepositController {
 
       const deposit = await DepositService.approveDeposit({ depositId, agentUserId });
 
-      // Log the deposit approval
-      await LogService.logDepositAction({
-        action: 'DEPOSIT_APPROVED',
-        depositId,
-        agentId: agentUserId,
-        userId: (deposit as any).userId,
-        amount: (deposit as any).amount,
-        status: 'approved',
-        message: `Deposit ${depositId} approved by agent ${agentUserId}`,
-        req,
-      });
+      // Log deposit approval
+      if (req.user) {
+        try {
+          // Get user email from deposit userId
+          const user = await User.findById((deposit as any).userId).select(
+            'email firstName lastName'
+          );
+          const userEmail = user?.email || 'unknown';
+
+          await LogUtils.logDepositApproval(
+            req.user.email,
+            req.user.role.toUpperCase() as 'ADMIN' | 'AGENT',
+            userEmail,
+            (deposit as any).amount,
+            depositId,
+            {
+              approvedAt: new Date(),
+              userName: user ? `${user.firstName} ${user.lastName}` : 'Unknown User',
+              ipAddress: req.ip,
+              userAgent: req.get('User-Agent'),
+            }
+          );
+        } catch (logError) {
+          console.error('Failed to log deposit approval:', logError);
+        }
+      }
 
       return res
         .status(200)

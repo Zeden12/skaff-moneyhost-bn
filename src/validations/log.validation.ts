@@ -2,47 +2,41 @@ import { z } from 'zod';
 
 // Schema for log query parameters
 export const logQuerySchema = z.object({
-  entity: z.enum(['deposit', 'withdrawal', 'auth', 'system']).optional(),
-  level: z.enum(['info', 'warning', 'error', 'critical']).optional(),
-  userId: z.string().optional(),
-  adminId: z.string().optional(),
-  agentId: z.string().optional(),
-  action: z.string().optional(),
-  startDate: z.string().datetime().optional(),
-  endDate: z.string().datetime().optional(),
+  actionType: z.string().optional(),
+  performedBy: z.string().email().optional(),
+  target: z.string().email().optional(),
+  role: z.enum(['ADMIN', 'USER', 'AGENT', 'COMPANY']).optional(),
+  from: z.string().datetime().optional(),
+  to: z.string().datetime().optional(),
   page: z.coerce.number().min(1).default(1),
   limit: z.coerce.number().min(1).max(100).default(50),
 });
 
-// Schema for entity logs
-export const entityLogSchema = z.object({
-  entityId: z.string().min(1, 'Entity ID is required'),
-  entity: z.enum(['deposit', 'withdrawal', 'auth', 'system']).optional(),
+// Schema for creating a log
+export const createLogSchema = z.object({
+  actionType: z.string().min(1, 'Action type is required'),
+  performedBy: z.object({
+    email: z.string().email('Valid email is required'),
+    role: z.enum(['ADMIN', 'USER', 'AGENT', 'COMPANY']),
+  }),
+  target: z.object({
+    email: z.string().email().nullable(),
+    role: z.enum(['ADMIN', 'USER', 'AGENT', 'COMPANY']),
+    name: z.string().nullable(),
+  }),
+  message: z.string().min(1, 'Message is required'),
+  details: z
+    .union([z.record(z.any()), z.string()])
+    .nullable()
+    .optional(),
 });
 
-// Schema for critical logs
-export const criticalLogSchema = z.object({
-  limit: z.coerce.number().min(1).max(100).default(20),
-});
-
-// Schema for activity summary
-export const activitySummarySchema = z.object({
-  days: z.coerce.number().min(1).max(365).default(7),
-});
-
-// Schema for deposit/withdrawal logs
-export const transactionLogSchema = z.object({
-  page: z.coerce.number().min(1).default(1),
-  limit: z.coerce.number().min(1).max(100).default(50),
-  userId: z.string().optional(),
-  agentId: z.string().optional(),
-  startDate: z.string().datetime().optional(),
-  endDate: z.string().datetime().optional(),
+// Schema for log ID parameter
+export const logIdSchema = z.object({
+  id: z.string().min(1, 'Log ID is required'),
 });
 
 // Type definitions
 export type LogQueryInput = z.infer<typeof logQuerySchema>;
-export type EntityLogInput = z.infer<typeof entityLogSchema>;
-export type CriticalLogInput = z.infer<typeof criticalLogSchema>;
-export type ActivitySummaryInput = z.infer<typeof activitySummarySchema>;
-export type TransactionLogInput = z.infer<typeof transactionLogSchema>;
+export type CreateLogInput = z.infer<typeof createLogSchema>;
+export type LogIdInput = z.infer<typeof logIdSchema>;

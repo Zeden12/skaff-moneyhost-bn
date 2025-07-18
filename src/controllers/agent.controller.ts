@@ -1,11 +1,39 @@
 import { Request, Response } from 'express';
 import AgentService, { IAgentCreationData } from '../services/agent.service';
+import LogUtils from '../utils/log.utils';
 
 export default class AgentController {
   public static async createAgentByAdmin(req: Request, res: Response): Promise<void> {
     try {
       const { branchName, location, phone, email } = req.body as IAgentCreationData;
       const agent = await AgentService.createAgentByAdmin({ branchName, location, phone, email });
+
+      // Log agent creation action
+      if (req.user) {
+        try {
+          await LogUtils.logAction(
+            'Agent Created',
+            req.user.email,
+            'ADMIN',
+            email,
+            'AGENT',
+            branchName,
+            `Admin ${req.user.email} created agent ${email} for branch ${branchName}`,
+            {
+              branchName,
+              location,
+              phone,
+              createdAt: new Date(),
+              createdBy: req.user.email,
+              ipAddress: req.ip,
+              userAgent: req.get('User-Agent'),
+            }
+          );
+        } catch (logError) {
+          console.error('Failed to log agent creation:', logError);
+        }
+      }
+
       res
         .status(201)
         .json({ success: true, data: agent, message: 'Agent created and invitation sent.' });

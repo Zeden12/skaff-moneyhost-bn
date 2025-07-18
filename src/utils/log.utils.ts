@@ -1,317 +1,267 @@
 import LogService from '../services/log.service';
-import { Request } from 'express';
 
 /**
- * Supported entity types: 'auth', 'deposit', 'withdrawal', 'system'
+ * Utility class for easy logging of common actions
  */
 export class LogUtils {
   /**
-   * Log user actions (maps to auth entity for user-related actions)
+   * Log user login action
    */
-  static async logUserAction(
-    action: string,
-    userId: string,
-    message: string,
-    metadata?: Record<string, any>,
-    req?: Request
+  static async logUserLogin(
+    userEmail: string,
+    userRole: 'ADMIN' | 'USER' | 'AGENT' | 'COMPANY',
+    details?: Record<string, any>
   ) {
-    try {
-      await LogService.createLog({
-        action,
-        entity: 'auth',
-        userId,
-        message,
-        metadata,
-        req,
-      });
-    } catch (error) {
-      console.error('Failed to log user action:', error);
-    }
+    return LogService.createLog({
+      actionType: 'User Login',
+      performedBy: {
+        email: userEmail,
+        role: userRole,
+      },
+      target: {
+        email: userEmail,
+        role: userRole,
+        name: null,
+      },
+      message: `User ${userEmail} logged in successfully`,
+      details,
+    });
   }
 
   /**
-   * Log admin actions
+   * Log user logout action
    */
-  static async logAdminAction(
-    action: string,
-    adminId: string,
-    message: string,
-    metadata?: Record<string, any>,
-    req?: Request
+  static async logUserLogout(
+    userEmail: string,
+    userRole: 'ADMIN' | 'USER' | 'AGENT' | 'COMPANY',
+    details?: Record<string, any>
   ) {
-    try {
-      await LogService.createLog({
-        action,
-        entity: 'system',
-        adminId,
-        message,
-        metadata,
-        req,
-      });
-    } catch (error) {
-      console.error('Failed to log admin action:', error);
-    }
+    return LogService.createLog({
+      actionType: 'User Logout',
+      performedBy: {
+        email: userEmail,
+        role: userRole,
+      },
+      target: {
+        email: userEmail,
+        role: userRole,
+        name: null,
+      },
+      message: `User ${userEmail} logged out`,
+      details,
+    });
   }
 
   /**
-   * Log agent actions (maps to system entity for agent-related actions)
+   * Log user approval action
    */
-  static async logAgentAction(
-    action: string,
-    agentId: string,
-    message: string,
-    metadata?: Record<string, any>,
-    req?: Request
+  static async logUserApproval(
+    adminEmail: string,
+    targetEmail: string,
+    targetRole: 'ADMIN' | 'USER' | 'AGENT' | 'COMPANY',
+    targetName: string | null,
+    details?: Record<string, any>
   ) {
-    try {
-      await LogService.createLog({
-        action,
-        entity: 'system', // Changed from 'agent' to 'system'
-        agentId,
-        message,
-        metadata,
-        req,
-      });
-    } catch (error) {
-      console.error('Failed to log agent action:', error);
-    }
+    return LogService.createLog({
+      actionType: 'User Approved',
+      performedBy: {
+        email: adminEmail,
+        role: 'ADMIN',
+      },
+      target: {
+        email: targetEmail,
+        role: targetRole,
+        name: targetName,
+      },
+      message: `Admin ${adminEmail} approved ${targetRole.toLowerCase()} ${targetEmail}`,
+      details,
+    });
   }
 
   /**
-   * Log security events
+   * Log user suspension action
    */
-  static async logSecurityEvent(
-    action: string,
-    message: string,
-    level: 'warning' | 'error' | 'critical' = 'warning',
-    metadata?: Record<string, any>,
-    req?: Request
+  static async logUserSuspension(
+    adminEmail: string,
+    targetEmail: string,
+    targetRole: 'ADMIN' | 'USER' | 'AGENT' | 'COMPANY',
+    targetName: string | null,
+    reason?: string,
+    details?: Record<string, any>
   ) {
-    try {
-      await LogService.createLog({
-        action,
-        entity: 'system',
-        level,
-        message,
-        metadata,
-        req,
-      });
-    } catch (error) {
-      console.error('Failed to log security event:', error);
-    }
+    return LogService.createLog({
+      actionType: 'User Suspended',
+      performedBy: {
+        email: adminEmail,
+        role: 'ADMIN',
+      },
+      target: {
+        email: targetEmail,
+        role: targetRole,
+        name: targetName,
+      },
+      message: `Admin ${adminEmail} suspended ${targetRole.toLowerCase()} ${targetEmail}${reason ? ` - Reason: ${reason}` : ''}`,
+      details: { reason, ...details },
+    });
   }
 
   /**
-   * Log wallet transactions (maps to deposit/withdrawal entities based on transaction type)
+   * Log deposit creation
    */
-  static async logWalletTransaction(
-    action: string,
-    userId: string,
+  static async logDepositCreation(
+    userEmail: string,
+    agentEmail: string,
     amount: number,
-    transactionType: 'credit' | 'debit',
-    message: string,
-    metadata?: Record<string, any>,
-    req?: Request
-  ) {
-    try {
-      // Map wallet transactions to appropriate entities
-      const entity = transactionType === 'credit' ? 'deposit' : 'withdrawal';
-
-      await LogService.createLog({
-        action,
-        entity, // Changed from 'wallet' to 'deposit' or 'withdrawal'
-        userId,
-        message,
-        metadata: {
-          amount,
-          transactionType,
-          ...metadata,
-        },
-        req,
-      });
-    } catch (error) {
-      console.error('Failed to log wallet transaction:', error);
-    }
-  }
-
-  /**
-   * Log failed attempts (for security monitoring)
-   */
-  static async logFailedAttempt(
-    action: string,
-    identifier: string,
-    message: string,
-    metadata?: Record<string, any>,
-    req?: Request
-  ) {
-    try {
-      await LogService.createLog({
-        action,
-        entity: 'system',
-        level: 'warning',
-        message,
-        metadata: {
-          identifier,
-          ...metadata,
-        },
-        req,
-      });
-    } catch (error) {
-      console.error('Failed to log failed attempt:', error);
-    }
-  }
-
-  /**
-   * Log system performance metrics
-   */
-  static async logPerformanceMetric(
-    action: string,
-    metric: string,
-    value: number,
-    unit: string,
-    metadata?: Record<string, any>
-  ) {
-    try {
-      await LogService.createLog({
-        action,
-        entity: 'system',
-        message: `Performance metric: ${metric} = ${value} ${unit}`,
-        metadata: {
-          metric,
-          value,
-          unit,
-          ...metadata,
-        },
-      });
-    } catch (error) {
-      console.error('Failed to log performance metric:', error);
-    }
-  }
-
-  /**
-   * Log database operations
-   */
-  static async logDatabaseOperation(
-    action: string,
-    collection: string,
-    operation: string,
-    success: boolean,
-    message: string,
-    metadata?: Record<string, any>
-  ) {
-    try {
-      await LogService.createLog({
-        action,
-        entity: 'system',
-        level: success ? 'info' : 'error',
-        message,
-        metadata: {
-          collection,
-          operation,
-          success,
-          ...metadata,
-        },
-      });
-    } catch (error) {
-      console.error('Failed to log database operation:', error);
-    }
-  }
-
-  /**
-   * Log authentication success events
-   */
-  static async logAuthSuccess(
-    action:
-      | 'USER_LOGIN_SUCCESS'
-      | 'USER_LOGOUT'
-      | 'FORGOT_PASSWORD_REQUEST'
-      | 'PASSWORD_RESET_SUCCESS',
-    userId: string,
-    message: string,
-    metadata?: Record<string, any>,
-    req?: Request
-  ) {
-    try {
-      await LogService.createLog({
-        action,
-        entity: 'auth',
-        userId,
-        level: 'info',
-        message,
-        metadata,
-        req,
-      });
-    } catch (error) {
-      console.error('Failed to log auth success:', error);
-    }
-  }
-
-  /**
-   * Log successful deposit actions
-   */
-  static async logDepositSuccess(
-    action: 'DEPOSIT_CREATED' | 'DEPOSIT_APPROVED' | 'ADMIN_CREDIT_AGENT',
     depositId: string,
-    userId?: string,
-    agentId?: string,
-    adminId?: string,
-    amount?: number,
-    message?: string,
-    req?: Request
+    details?: Record<string, any>
   ) {
-    try {
-      await LogService.createLog({
-        action,
-        entity: 'deposit',
-        entityId: depositId,
-        userId,
-        agentId,
-        adminId,
-        level: 'info',
-        message: message || `${action} - Deposit ${depositId}`,
-        metadata: {
-          amount,
-          type: 'deposit',
-        },
-        req,
-      });
-    } catch (error) {
-      console.error('Failed to log deposit success:', error);
-    }
+    return LogService.createLog({
+      actionType: 'Deposit Created',
+      performedBy: {
+        email: userEmail,
+        role: 'USER',
+      },
+      target: {
+        email: agentEmail,
+        role: 'AGENT',
+        name: null,
+      },
+      message: `User ${userEmail} created deposit of ${amount} with agent ${agentEmail}`,
+      details: { amount, depositId, ...details },
+    });
   }
 
   /**
-   * Log successful withdrawal actions
+   * Log deposit approval
    */
-  static async logWithdrawalSuccess(
-    action: 'WITHDRAWAL_CREATED' | 'WITHDRAWAL_APPROVED_BY_AGENT' | 'WITHDRAWAL_APPROVED_BY_ADMIN',
-    withdrawalId: string,
-    userId?: string,
-    agentId?: string,
-    adminId?: string,
-    amount?: number,
-    message?: string,
-    req?: Request
+  static async logDepositApproval(
+    approverEmail: string,
+    approverRole: 'ADMIN' | 'AGENT',
+    userEmail: string,
+    amount: number,
+    depositId: string,
+    details?: Record<string, any>
   ) {
-    try {
-      await LogService.createLog({
-        action,
-        entity: 'withdrawal',
-        entityId: withdrawalId,
-        userId,
-        agentId,
-        adminId,
-        level: 'info',
-        message: message || `${action} - Withdrawal ${withdrawalId}`,
-        metadata: {
-          amount,
-          type: 'withdrawal',
-        },
-        req,
-      });
-    } catch (error) {
-      console.error('Failed to log withdrawal success:', error);
-    }
+    return LogService.createLog({
+      actionType: 'Deposit Approved',
+      performedBy: {
+        email: approverEmail,
+        role: approverRole,
+      },
+      target: {
+        email: userEmail,
+        role: 'USER',
+        name: null,
+      },
+      message: `${approverRole} ${approverEmail} approved deposit of ${amount} for user ${userEmail}`,
+      details: { amount, depositId, ...details },
+    });
+  }
+
+  /**
+   * Log withdrawal creation
+   */
+  static async logWithdrawalCreation(
+    userEmail: string,
+    agentEmail: string,
+    amount: number,
+    withdrawalId: string,
+    details?: Record<string, any>
+  ) {
+    return LogService.createLog({
+      actionType: 'Withdrawal Created',
+      performedBy: {
+        email: userEmail,
+        role: 'USER',
+      },
+      target: {
+        email: agentEmail,
+        role: 'AGENT',
+        name: null,
+      },
+      message: `User ${userEmail} requested withdrawal of ${amount} from agent ${agentEmail}`,
+      details: { amount, withdrawalId, ...details },
+    });
+  }
+
+  /**
+   * Log withdrawal approval
+   */
+  static async logWithdrawalApproval(
+    approverEmail: string,
+    approverRole: 'ADMIN' | 'AGENT',
+    userEmail: string,
+    amount: number,
+    withdrawalId: string,
+    details?: Record<string, any>
+  ) {
+    return LogService.createLog({
+      actionType: 'Withdrawal Approved',
+      performedBy: {
+        email: approverEmail,
+        role: approverRole,
+      },
+      target: {
+        email: userEmail,
+        role: 'USER',
+        name: null,
+      },
+      message: `${approverRole} ${approverEmail} approved withdrawal of ${amount} for user ${userEmail}`,
+      details: { amount, withdrawalId, ...details },
+    });
+  }
+
+  /**
+   * Log password reset
+   */
+  static async logPasswordReset(
+    userEmail: string,
+    userRole: 'ADMIN' | 'USER' | 'AGENT' | 'COMPANY',
+    details?: Record<string, any>
+  ) {
+    return LogService.createLog({
+      actionType: 'Password Reset',
+      performedBy: {
+        email: userEmail,
+        role: userRole,
+      },
+      target: {
+        email: userEmail,
+        role: userRole,
+        name: null,
+      },
+      message: `User ${userEmail} reset their password`,
+      details,
+    });
+  }
+
+  /**
+   * Generic log action method
+   */
+  static async logAction(
+    actionType: string,
+    performedByEmail: string,
+    performedByRole: 'ADMIN' | 'USER' | 'AGENT' | 'COMPANY',
+    targetEmail: string | null,
+    targetRole: 'ADMIN' | 'USER' | 'AGENT' | 'COMPANY',
+    targetName: string | null,
+    message: string,
+    details?: Record<string, any> | string | null
+  ) {
+    return LogService.createLog({
+      actionType,
+      performedBy: {
+        email: performedByEmail,
+        role: performedByRole,
+      },
+      target: {
+        email: targetEmail,
+        role: targetRole,
+        name: targetName,
+      },
+      message,
+      details,
+    });
   }
 }
 
