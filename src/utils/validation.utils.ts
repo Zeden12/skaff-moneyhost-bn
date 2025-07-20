@@ -2,10 +2,14 @@ import { Request, Response, NextFunction } from 'express';
 import { z, ZodSchema } from 'zod';
 
 // validation middleware
-export const validationMiddleware = <T>(schema: ZodSchema<T>) => {
+export const validationMiddleware = <T>(
+  schema: ZodSchema<T>,
+  source: 'body' | 'query' = 'body'
+) => {
   return (req: Request, res: Response, next: NextFunction) => {
     try {
-      schema.parse(req.body);
+      const dataToValidate = source === 'query' ? req.query : req.body;
+      schema.parse(dataToValidate);
       next();
     } catch (error) {
       if (error instanceof z.ZodError) {

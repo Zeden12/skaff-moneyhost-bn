@@ -1,4 +1,5 @@
 import Withdrawal, { IWithdrawal } from '../models/withdrawal.model';
+import Deposit from '../models/deposit.model';
 import User from '../models/user.model';
 import Agent from '../models/agent.model';
 import Wallet from '../models/wallet.model';
@@ -270,5 +271,100 @@ export default class WithdrawalService {
     );
 
     return agentsWithBusinessInfo;
+  }
+
+  // Admin method to get agent's deposits and withdrawals within a timeframe
+  public static async getAgentTransactions(
+    agentUserId: string,
+    startDate: Date,
+    endDate: Date,
+    page: number = 1,
+    limit: number = 10
+  ) {
+    const agent = await User.findById(agentUserId);
+    if (!agent || agent.role !== 'agent') {
+      throw new NotFoundError('Agent not found or invalid role');
+    }
+
+    const skip = (page - 1) * limit;
+
+    // Get withdrawals for this agent within the timeframe
+    const withdrawalQuery = {
+      agentUserId: agentUserId,
+      createdAt: {
+        $gte: startDate,
+        $lte: endDate,
+      },
+    };
+
+    const [withdrawals, withdrawalCount] = await Promise.all([
+      Withdrawal.find(withdrawalQuery)
+        .populate('userId', 'firstName lastName email')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      Withdrawal.countDocuments(withdrawalQuery),
+    ]);
+
+    // Get deposits for this agent within the timeframe
+    const depositQuery = {
+      agentUserId: agentUserId,
+      createdAt: {
+        $gte: startDate,
+        $lte: endDate,
+      },
+    };
+
+    const [deposits, depositCount] = await Promise.all([
+      Deposit.find(depositQuery)
+        .populate('userId', 'firstName lastName email')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      Deposit.countDocuments(depositQuery),
+    ]);
+
+    // Get agent business info
+    const businessInfo = await Agent.findOne({ user: agentUserId });
+
+    return {
+      success: true,
+      data: {
+        agent: {
+          ...agent.toObject(),
+          businessInfo: businessInfo
+            ? {
+                branchName: businessInfo.branchName,
+                location: businessInfo.location,
+                phone: businessInfo.phone,
+              }
+            : null,
+        },
+        withdrawals: {
+          transactions: withdrawals,
+          pagination: {
+            page,
+            limit,
+            total: withdrawalCount,
+            pages: Math.ceil(withdrawalCount / limit),
+          },
+        },
+        deposits: {
+          transactions: deposits,
+          pagination: {
+            page,
+            limit,
+            total: depositCount,
+            pages: Math.ceil(depositCount / limit),
+          },
+        },
+        timeframe: {
+          startDate,
+          endDate,
+        },
+      },
+    };
   }
 }

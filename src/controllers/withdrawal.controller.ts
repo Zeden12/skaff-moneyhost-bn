@@ -229,4 +229,61 @@ export default class WithdrawalController {
       return res.status(500).json({ error: 'Internal server error' });
     }
   }
+
+  /**
+   * Admin endpoint to get agent's deposits and withdrawals within a timeframe
+   */
+  public static async getAgentTransactions(req: Request, res: Response) {
+    try {
+      const { agentUserId } = req.params;
+      const { startDate, endDate, page = '1', limit = '10' } = req.query;
+
+      if (!agentUserId) {
+        return res.status(400).json({ error: 'Agent user ID is required' });
+      }
+
+      if (!startDate || !endDate) {
+        return res.status(400).json({ error: 'Start date and end date are required' });
+      }
+
+      const start = new Date(startDate as string);
+      const end = new Date(endDate as string);
+
+      if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+        return res.status(400).json({ error: 'Invalid date format' });
+      }
+
+      if (start > end) {
+        return res.status(400).json({ error: 'Start date cannot be after end date' });
+      }
+
+      const pageNum = parseInt(page as string) || 1;
+      const limitNum = parseInt(limit as string) || 10;
+
+      if (pageNum < 1 || limitNum < 1) {
+        return res.status(400).json({ error: 'Page and limit must be positive integers' });
+      }
+
+      const result = await WithdrawalService.getAgentTransactions(
+        agentUserId,
+        start,
+        end,
+        pageNum,
+        limitNum
+      );
+
+      return res.status(200).json(result);
+    } catch (error) {
+      console.error('Error getting agent transactions:', error);
+
+      if (error instanceof NotFoundError) {
+        return res.status(404).json({ error: error.message });
+      }
+      if (error instanceof ValidationError) {
+        return res.status(400).json({ error: error.message });
+      }
+
+      return res.status(500).json({ error: 'Internal server error' });
+    }
+  }
 }
