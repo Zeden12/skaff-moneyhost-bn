@@ -88,29 +88,6 @@ export default class DepositService {
     }
   }
 
-  public static async adminCreditAgent({
-    agentUserId,
-    amount,
-  }: {
-    agentUserId: string;
-    amount: number;
-  }) {
-    if (!agentUserId || !amount || amount <= 0) {
-      throw new ValidationError('agentUserId and positive amount are required');
-    }
-    const agentWallet = await Wallet.findOne({ ownerType: 'agent', ownerId: agentUserId });
-    if (!agentWallet) {
-      throw new NotFoundError('Agent wallet not found');
-    }
-    agentWallet.balance += amount;
-    await agentWallet.save();
-    return {
-      agentUserId,
-      newBalance: agentWallet.balance,
-      amountCredited: amount,
-    };
-  }
-
   // Helper method to get agent business info by User ID
   public static async getAgentBusinessInfo(agentUserId: string) {
     const agentInfo = await Agent.findOne({ user: agentUserId });

@@ -3,6 +3,8 @@ import DepositService from '../services/deposit.service';
 import { ForbiddenError } from '../errors/forbidden.error';
 import { ValidationError } from '../errors/validation.error';
 import { NotFoundError } from '../errors/notfound.error';
+import LogUtils from '../utils/log.utils';
+import User from '../models/user.model';
 
 export default class DepositController {
   public static async createDeposit(req: Request, res: Response) {
@@ -15,6 +17,31 @@ export default class DepositController {
       const { agentUserId, amount } = req.body;
 
       const deposit = await DepositService.createDeposit({ userId, agentUserId, amount });
+
+      // Log deposit creation
+      if (req.user) {
+        try {
+          // Get agent email from agentUserId
+          const agent = await User.findById(agentUserId).select('email firstName lastName');
+          const agentEmail = agent?.email || 'unknown';
+
+          await LogUtils.logDepositCreation(
+            req.user.email,
+            agentEmail,
+            amount,
+            (deposit as any)._id.toString(),
+            {
+              createdAt: new Date(),
+              agentName: agent ? `${agent.firstName} ${agent.lastName}` : 'Unknown Agent',
+              ipAddress: req.ip,
+              userAgent: req.get('User-Agent'),
+            }
+          );
+        } catch (logError) {
+          console.error('Failed to log deposit creation:', logError);
+        }
+      }
+
       return res
         .status(201)
         .json({ success: true, data: deposit, message: 'Deposit initiated successfully' });
@@ -46,6 +73,34 @@ export default class DepositController {
       }
 
       const deposit = await DepositService.approveDeposit({ depositId, agentUserId });
+
+      // Log deposit approval
+      if (req.user) {
+        try {
+          // Get user email from deposit userId
+          const user = await User.findById((deposit as any).userId).select(
+            'email firstName lastName'
+          );
+          const userEmail = user?.email || 'unknown';
+
+          await LogUtils.logDepositApproval(
+            req.user.email,
+            req.user.role.toUpperCase() as 'ADMIN' | 'AGENT',
+            userEmail,
+            (deposit as any).amount,
+            depositId,
+            {
+              approvedAt: new Date(),
+              userName: user ? `${user.firstName} ${user.lastName}` : 'Unknown User',
+              ipAddress: req.ip,
+              userAgent: req.get('User-Agent'),
+            }
+          );
+        } catch (logError) {
+          console.error('Failed to log deposit approval:', logError);
+        }
+      }
+
       return res
         .status(200)
         .json({ success: true, data: deposit, message: 'Deposit approved successfully' });
@@ -63,32 +118,6 @@ export default class DepositController {
       }
 
       return res.status(500).json({ error: 'Internal server error' });
-    }
-  }
-
-  public static async adminCreditAgent(req: Request, res: Response) {
-    try {
-      const { agentUserId, amount } = req.body;
-
-      const parsedAmount = Number(amount);
-
-      if (!agentUserId || isNaN(parsedAmount) || parsedAmount <= 0) {
-        return res
-          .status(400)
-          .json({ error: 'agentUserId and positive numeric amount are required' });
-      }
-
-      const result = await DepositService.adminCreditAgent({
-        agentUserId,
-        amount: parsedAmount,
-      });
-
-      return res
-        .status(200)
-        .json({ success: true, data: result, message: 'Agent credited successfully' });
-    } catch (error) {
-      console.error('Error in adminCreditAgent:', error);
-      return res.status(500).json({ error: (error as Error).message || 'Internal server error' });
     }
   }
 }

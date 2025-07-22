@@ -14,8 +14,11 @@ router.post('/:id/approve-agent', isAgent, protect, WithdrawalController.approve
 // Admin approves the withdrawal (second step)
 router.post('/:id/approve-admin', protect, isAdmin, WithdrawalController.approveWithdrawalByAdmin);
 
+// Admin approves the withdrawal (second step)
+router.post('/:id/approve-admin', protect, WithdrawalController.approveWithdrawalByAdmin);
+
 // User confirms receipt (final step)
-router.post('/:id/confirm-receipt', protect, isUser, WithdrawalController.confirmWithdrawalReceipt);
+router.post('/:id/confirm-receipt', protect, WithdrawalController.confirmWithdrawalReceipt);
 
 // Reject withdrawal (can be done by either agent or user)
 router.post('/:id/reject', protect, WithdrawalController.rejectWithdrawal);
