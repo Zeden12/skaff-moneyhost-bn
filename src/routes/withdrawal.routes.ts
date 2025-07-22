@@ -1,7 +1,10 @@
 import express from 'express';
 import WithdrawalController from '../controllers/withdrawal.controller';
 import { protect, isUser, isAdmin, isAgent } from '../middleware/auth.middleware';
-import { validateWithdrawal } from '../validations/transfer.validation';
+import {
+  validateWithdrawal,
+  validateAgentTransactionsQuery,
+} from '../validations/transfer.validation';
 
 const router = express.Router();
 
@@ -31,5 +34,14 @@ router.get('/agent', protect, WithdrawalController.getAgentWithdrawals);
 
 // Get all agents for frontend dropdowns
 router.get('/agents', protect, WithdrawalController.getAllAgents);
+
+// Admin endpoint to get agent's deposits and withdrawals within a timeframe
+router.get(
+  '/admin/agent/:agentUserId/transactions',
+  protect,
+  isAdmin,
+  validateAgentTransactionsQuery,
+  WithdrawalController.getAgentTransactions
+);
 
 export default router;
