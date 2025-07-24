@@ -10,6 +10,7 @@ export interface IUser extends Document {
   photoUrl?: string;
   role: 'user' | 'admin' | 'agent';
   wallet?: mongoose.Types.ObjectId;
+  profileShareId: string;
   isVerified: boolean;
   isEmailVerified: boolean;
   emailVerificationToken?: string;
@@ -31,6 +32,7 @@ const UserSchema = new Schema(
     photoUrl: String,
     role: { type: String, enum: ['user', 'admin', 'agent'], default: 'user' },
     wallet: { type: mongoose.Schema.Types.ObjectId, ref: 'Wallet' },
+    profileShareId: { type: String, unique: true, required: true },
     isVerified: { type: Boolean, default: false },
     isEmailVerified: { type: Boolean, default: false },
     emailVerificationToken: String,
@@ -41,5 +43,15 @@ const UserSchema = new Schema(
   },
   { timestamps: true }
 );
+
+// Generate unique profile share ID before saving
+UserSchema.pre('save', function (next) {
+  if (!this.profileShareId) {
+    const timestamp = Date.now().toString(36);
+    const random = Math.random().toString(36).substring(2, 8);
+    this.profileShareId = `${timestamp}${random}`.toUpperCase();
+  }
+  next();
+});
 
 export default mongoose.model<IUser>('User', UserSchema);
