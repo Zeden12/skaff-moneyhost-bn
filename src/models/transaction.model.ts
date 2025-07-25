@@ -60,7 +60,6 @@ const TransactionSchema = new Schema(
 // Index for faster queries
 TransactionSchema.index({ senderUserId: 1, createdAt: -1 });
 TransactionSchema.index({ receiverUserId: 1, createdAt: -1 });
-TransactionSchema.index({ transactionReference: 1 });
 TransactionSchema.index({ status: 1 });
 
 export default mongoose.model<ITransaction>('Transaction', TransactionSchema);
