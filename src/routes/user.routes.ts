@@ -1,9 +1,14 @@
 import express from 'express';
 import UserController from '../controllers/user.controller';
-import { protect, isAdmin } from '../middleware/auth.middleware';
+import UserSearchController from '../controllers/user-search.controller';
+import { protect, isAdmin, isUser } from '../middleware/auth.middleware';
 
 const router = express.Router();
 
+// User wallet endpoint
+router.get('/wallet', protect, isUser, UserSearchController.getWalletBalance);
+
+// Admin routes
 router.delete('/:id', protect, isAdmin, UserController.deleteUserByAdmin);
 router.get('/users', protect, isAdmin, UserController.getAllUsers);
 router.get('/agents', protect, isAdmin, UserController.getAllAgents);
