@@ -7,6 +7,7 @@ import depositRoutes from './deposit.routes';
 import withdrawalRoutes from './withdrawal.routes';
 import transactionRoutes from './transaction.routes';
 import logRoutes from './log.routes';
+import investmentRoundRoutes from './investment-round.routes';
 
 const router = express.Router();
 
@@ -19,6 +20,7 @@ const routes = [
   { path: 'withdrawal', route: withdrawalRoutes },
   { path: 'transaction', route: transactionRoutes },
   { path: 'logs', route: logRoutes },
+  { path: 'investment-rounds', route: investmentRoundRoutes },
 ];
 
 routes.forEach(({ path, route }) => {
