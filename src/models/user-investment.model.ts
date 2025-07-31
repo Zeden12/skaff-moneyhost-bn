@@ -3,9 +3,13 @@ import mongoose, { Schema, Document } from 'mongoose';
 export interface IUserInvestment extends Document {
   _id: mongoose.Types.ObjectId;
   userId: mongoose.Types.ObjectId;
+  companyId: mongoose.Types.ObjectId;
+  globalPeriodId: mongoose.Types.ObjectId;
   investmentRoundId: mongoose.Types.ObjectId;
   sharesOwned: number;
+  sharePrice: number;
   totalInvested: number;
+  interestRate: number;
   expectedReturn: number;
   status: 'active' | 'matured' | 'paid_out' | 'cancelled';
   investmentDate: Date;
@@ -23,6 +27,16 @@ const UserInvestmentSchema = new Schema(
       ref: 'User',
       required: true,
     },
+    companyId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Company',
+      required: true,
+    },
+    globalPeriodId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'GlobalInvestmentPeriod',
+      required: true,
+    },
     investmentRoundId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'InvestmentRound',
@@ -33,10 +47,21 @@ const UserInvestmentSchema = new Schema(
       required: true,
       min: 1,
     },
+    sharePrice: {
+      type: Number,
+      required: true,
+      min: 0.01,
+    },
     totalInvested: {
       type: Number,
       required: true,
       min: 0.01,
+    },
+    interestRate: {
+      type: Number,
+      required: true,
+      min: 0,
+      max: 100,
     },
     expectedReturn: {
       type: Number,
@@ -62,10 +87,11 @@ const UserInvestmentSchema = new Schema(
   { timestamps: true }
 );
 
-// Compound index to ensure one investment per user per round
-UserInvestmentSchema.index({ userId: 1, investmentRoundId: 1 }, { unique: true });
-
+// Compound indexes for better query performance
+UserInvestmentSchema.index({ userId: 1, companyId: 1, globalPeriodId: 1 }, { unique: true }); // One investment per user per company per period
 UserInvestmentSchema.index({ userId: 1, status: 1 });
+UserInvestmentSchema.index({ companyId: 1, globalPeriodId: 1, status: 1 });
+UserInvestmentSchema.index({ globalPeriodId: 1, status: 1 });
 UserInvestmentSchema.index({ investmentRoundId: 1, status: 1 });
 UserInvestmentSchema.index({ maturityDate: 1, status: 1 });
 
