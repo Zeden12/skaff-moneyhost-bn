@@ -11,43 +11,23 @@ export class InvestmentRoundService {
    */
   static async createInvestmentRound(data: {
     companyId: mongoose.Types.ObjectId;
+    globalPeriodId: mongoose.Types.ObjectId;
     title: string;
     description?: string;
     sharePrice: number;
     interestRate: number;
-    investmentStartDate: Date;
-    investmentEndDate: Date;
     totalShares: number;
     createdBy: mongoose.Types.ObjectId;
   }): Promise<IInvestmentRound> {
-    // Validate dates
-    const startDate = new Date(data.investmentStartDate);
-    const endDate = new Date(data.investmentEndDate);
-    const now = new Date();
-
-    if (startDate <= now) {
-      throw new ValidationError('Investment start date must be in the future');
-    }
-
-    if (startDate >= endDate) {
-      throw new ValidationError('Investment start date must be before end date');
-    }
-
-    // Check for overlapping active rounds FOR THE SAME COMPANY
-    const overlappingRound = await InvestmentRound.findOne({
+    // Check if there's already an investment round for this company in this global period
+    const existingRound = await InvestmentRound.findOne({
       companyId: data.companyId,
-      status: { $in: ['upcoming', 'active'] },
-      $or: [
-        {
-          investmentStartDate: { $lte: endDate },
-          investmentEndDate: { $gte: startDate },
-        },
-      ],
+      globalPeriodId: data.globalPeriodId,
     });
 
-    if (overlappingRound) {
+    if (existingRound) {
       throw new ValidationError(
-        'Investment round dates overlap with an existing active round for this company'
+        'An investment round already exists for this company in the current global period'
       );
     }
 
@@ -56,7 +36,7 @@ export class InvestmentRoundService {
       availableShares: data.totalShares,
       soldShares: 0,
       totalInvestmentAmount: 0,
-      status: startDate <= now ? 'active' : 'upcoming',
+      status: 'upcoming',
     });
 
     return await investmentRound.save();
@@ -72,8 +52,6 @@ export class InvestmentRoundService {
       description: string;
       sharePrice: number;
       interestRate: number;
-      investmentStartDate: Date;
-      investmentEndDate: Date;
       totalShares: number;
     }>,
     companyId?: mongoose.Types.ObjectId
@@ -93,16 +71,6 @@ export class InvestmentRoundService {
     }
     if (['closed', 'matured', 'paid_out'].includes(round.status)) {
       throw new ForbiddenError('Cannot update completed investment round');
-    }
-
-    // Validate date changes
-    if (updates.investmentStartDate || updates.investmentEndDate) {
-      const startDate = new Date(updates.investmentStartDate || round.investmentStartDate);
-      const endDate = new Date(updates.investmentEndDate || round.investmentEndDate);
-
-      if (startDate >= endDate) {
-        throw new ValidationError('Investment start date must be before end date');
-      }
     }
 
     if (updates.totalShares && updates.totalShares !== round.totalShares) {

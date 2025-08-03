@@ -13,12 +13,11 @@ export class InvestmentRoundController {
     try {
       const {
         companyId,
+        globalPeriodId,
         title,
         description,
         sharePrice,
         interestRate,
-        investmentStartDate,
-        investmentEndDate,
         totalShares,
       } = req.body;
 
@@ -34,12 +33,11 @@ export class InvestmentRoundController {
 
       const investmentRound = await InvestmentRoundService.createInvestmentRound({
         companyId: new mongoose.Types.ObjectId(companyId),
+        globalPeriodId: new mongoose.Types.ObjectId(globalPeriodId),
         title,
         description,
         sharePrice,
         interestRate,
-        investmentStartDate: new Date(investmentStartDate),
-        investmentEndDate: new Date(investmentEndDate),
         totalShares,
         createdBy,
       });
@@ -72,14 +70,6 @@ export class InvestmentRoundController {
     try {
       const { roundId } = req.params;
       const updates = req.body;
-
-      // Convert date strings to Date objects if present
-      if (updates.investmentStartDate) {
-        updates.investmentStartDate = new Date(updates.investmentStartDate);
-      }
-      if (updates.investmentEndDate) {
-        updates.investmentEndDate = new Date(updates.investmentEndDate);
-      }
 
       const updatedRound = await InvestmentRoundService.updateInvestmentRound(roundId, updates);
 
