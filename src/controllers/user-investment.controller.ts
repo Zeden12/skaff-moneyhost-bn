@@ -20,10 +20,18 @@ export class UserInvestmentController {
         return;
       }
 
-      const userId = req.user._id;
+      const userId = req.userId;
+
+      if (!userId) {
+        res.status(401).json({
+          success: false,
+          message: 'Authentication required',
+        });
+        return;
+      }
 
       const result = await UserInvestmentService.purchaseShares({
-        userId,
+        userId: new mongoose.Types.ObjectId(userId),
         companyId: new mongoose.Types.ObjectId(companyId),
         sharesQuantity,
       });
@@ -67,7 +75,16 @@ export class UserInvestmentController {
         return;
       }
 
-      const userId = req.user._id;
+      const userId = req.userId;
+
+      if (!userId) {
+        res.status(401).json({
+          success: false,
+          message: 'Authentication required',
+        });
+        return;
+      }
+
       const { status, companyId, globalPeriodId } = req.query;
 
       const filter: any = {};
@@ -75,7 +92,10 @@ export class UserInvestmentController {
       if (companyId) filter.companyId = companyId as string;
       if (globalPeriodId) filter.globalPeriodId = globalPeriodId as string;
 
-      const result = await UserInvestmentService.getUserInvestments(userId, filter);
+      const result = await UserInvestmentService.getUserInvestments(
+        new mongoose.Types.ObjectId(userId),
+        filter
+      );
 
       res.status(200).json({
         success: true,
@@ -225,8 +245,19 @@ export class UserInvestmentController {
         return;
       }
 
-      const userId = req.user._id;
-      const result = await UserInvestmentService.getUserInvestments(userId);
+      const userId = req.userId;
+
+      if (!userId) {
+        res.status(401).json({
+          success: false,
+          message: 'Authentication required',
+        });
+        return;
+      }
+
+      const result = await UserInvestmentService.getUserInvestments(
+        new mongoose.Types.ObjectId(userId)
+      );
 
       res.status(200).json({
         success: true,

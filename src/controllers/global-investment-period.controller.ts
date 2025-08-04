@@ -3,6 +3,7 @@ import { GlobalInvestmentPeriodService } from '../services/global-investment-per
 import { ValidationError } from '../errors/validation.error';
 import { NotFoundError } from '../errors/notfound.error';
 import { ForbiddenError } from '../errors/forbidden.error';
+import mongoose from 'mongoose';
 
 export class GlobalInvestmentPeriodController {
   /**
@@ -20,14 +21,22 @@ export class GlobalInvestmentPeriodController {
         return;
       }
 
-      const createdBy = req.user._id;
+      const createdBy = req.userId;
+
+      if (!createdBy) {
+        res.status(401).json({
+          success: false,
+          message: 'Authentication required',
+        });
+        return;
+      }
 
       const globalPeriod = await GlobalInvestmentPeriodService.createGlobalPeriod({
         title,
         description,
         investmentStartDate: new Date(investmentStartDate),
         investmentEndDate: new Date(investmentEndDate),
-        createdBy,
+        createdBy: new mongoose.Types.ObjectId(createdBy),
       });
 
       res.status(201).json({

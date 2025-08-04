@@ -29,7 +29,15 @@ export class InvestmentRoundController {
         return;
       }
 
-      const createdBy = req.user._id;
+      const createdBy = req.userId;
+
+      if (!createdBy) {
+        res.status(401).json({
+          success: false,
+          message: 'Authentication required',
+        });
+        return;
+      }
 
       const investmentRound = await InvestmentRoundService.createInvestmentRound({
         companyId: new mongoose.Types.ObjectId(companyId),
@@ -39,7 +47,7 @@ export class InvestmentRoundController {
         sharePrice,
         interestRate,
         totalShares,
-        createdBy,
+        createdBy: new mongoose.Types.ObjectId(createdBy),
       });
 
       res.status(201).json({
