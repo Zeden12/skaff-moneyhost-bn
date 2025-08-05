@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { InvestmentService } from '../services/investment.service';
 import { UserInvestmentService } from '../services/user-investment.service';
 import { ValidationError } from '../errors/validation.error';
 import { NotFoundError } from '../errors/notfound.error';
@@ -6,11 +7,20 @@ import mongoose from 'mongoose';
 
 export class UserInvestmentController {
   /**
-   * Purchase shares in a company (User action)
+   * Make an investment in a company with specific duration (User action)
    */
   static async purchaseShares(req: Request, res: Response): Promise<void> {
     try {
-      const { companyId, sharesQuantity } = req.body;
+      const { companyId, investmentDuration, investmentAmount } = req.body;
+
+      // Validate required fields
+      if (!companyId || !investmentDuration || !investmentAmount) {
+        res.status(400).json({
+          success: false,
+          message: 'Missing required fields: companyId, investmentDuration, investmentAmount',
+        });
+        return;
+      }
 
       if (!req.user) {
         res.status(401).json({
@@ -30,16 +40,27 @@ export class UserInvestmentController {
         return;
       }
 
-      const result = await UserInvestmentService.purchaseShares({
+      // Validate investment duration
+      const validDurations = [3, 6, 12, 24];
+      if (!validDurations.includes(investmentDuration)) {
+        res.status(400).json({
+          success: false,
+          message: 'Invalid investment duration. Must be 3, 6, 12, or 24 months',
+        });
+        return;
+      }
+
+      const result = await InvestmentService.makeInvestment({
         userId: new mongoose.Types.ObjectId(userId),
         companyId: new mongoose.Types.ObjectId(companyId),
-        sharesQuantity,
+        investmentDuration,
+        investmentAmount,
       });
 
       res.status(201).json({
         success: true,
-        message: result.message,
-        data: result.investment,
+        message: 'Investment made successfully',
+        data: result,
       });
     } catch (error) {
       console.log(error);
@@ -92,18 +113,12 @@ export class UserInvestmentController {
       if (companyId) filter.companyId = companyId as string;
       if (globalPeriodId) filter.globalPeriodId = globalPeriodId as string;
 
-      const result = await UserInvestmentService.getUserInvestments(
-        new mongoose.Types.ObjectId(userId),
-        filter
-      );
+      const result = await InvestmentService.getUserInvestments(userId);
 
       res.status(200).json({
         success: true,
         message: 'Investment portfolio retrieved successfully',
-        data: {
-          investments: result.investments,
-          summary: result.summary,
-        },
+        data: result,
       });
     } catch (error) {
       res.status(500).json({
@@ -188,29 +203,61 @@ export class UserInvestmentController {
   }
 
   /**
-   * Calculate potential returns for investment
+   * Get investment options and potential returns for a company
    */
   static async calculatePotentialReturns(req: Request, res: Response): Promise<void> {
     try {
-      const { companyId, sharesQuantity } = req.query;
+      const { companyId } = req.query;
 
-      if (!companyId || !sharesQuantity) {
+      if (!companyId) {
         res.status(400).json({
           success: false,
-          message: 'Company ID and shares quantity are required',
+          message: 'Company ID is required',
         });
         return;
       }
 
-      const result = await UserInvestmentService.calculatePotentialReturns(
-        companyId as string,
-        parseInt(sharesQuantity as string)
-      );
+      const result = await InvestmentService.getCompanyInvestmentOptions(companyId as string);
+
+      // Calculate potential returns for different investment amounts
+      const potentialReturns = result.investmentOptions.map((option) => {
+        const exampleAmounts = [1000, 5000, 10000, 25000, 50000];
+        const returns = exampleAmounts
+          .map((amount) => {
+            if (
+              amount < option.minInvestment ||
+              (option.maxInvestment && amount > option.maxInvestment)
+            ) {
+              return null;
+            }
+            const annualReturn = (amount * option.interestRate) / 100;
+            const timeInYears = option.duration / 12;
+            const totalReturn = amount + annualReturn * timeInYears;
+            return {
+              investmentAmount: amount,
+              expectedReturn: totalReturn,
+              profit: totalReturn - amount,
+            };
+          })
+          .filter(Boolean);
+
+        return {
+          duration: option.duration,
+          interestRate: option.interestRate,
+          minInvestment: option.minInvestment,
+          maxInvestment: option.maxInvestment,
+          potentialReturns: returns,
+        };
+      });
 
       res.status(200).json({
         success: true,
         message: 'Potential returns calculated successfully',
-        data: result,
+        data: {
+          company: result.company,
+          sharePrice: result.investmentRound?.sharePrice,
+          investmentOptions: potentialReturns,
+        },
       });
     } catch (error) {
       if (error instanceof ValidationError) {
@@ -255,14 +302,17 @@ export class UserInvestmentController {
         return;
       }
 
-      const result = await UserInvestmentService.getUserInvestments(
-        new mongoose.Types.ObjectId(userId)
-      );
+      const result = await InvestmentService.getUserInvestments(userId);
 
       res.status(200).json({
         success: true,
         message: 'Investment summary retrieved successfully',
-        data: result.summary,
+        data: {
+          totalInvested: result.totalInvested,
+          totalExpectedReturn: result.totalExpectedReturn,
+          activeInvestments: result.activeInvestments.length,
+          maturedInvestments: result.maturedInvestments.length,
+        },
       });
     } catch (error) {
       res.status(500).json({

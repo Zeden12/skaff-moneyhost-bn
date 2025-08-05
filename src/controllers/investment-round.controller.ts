@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { InvestmentRoundService } from '../services/investment-round.service';
+import { InvestmentService } from '../services/investment.service';
 import { ValidationError } from '../errors/validation.error';
 import { NotFoundError } from '../errors/notfound.error';
 import { ForbiddenError } from '../errors/forbidden.error';
@@ -7,19 +7,22 @@ import mongoose from 'mongoose';
 
 export class InvestmentRoundController {
   /**
-   * Create a new investment round (Admin only)
+   * Create a new investment round with multiple duration options (Admin only)
    */
   static async createInvestmentRound(req: Request, res: Response): Promise<void> {
     try {
-      const {
-        companyId,
-        globalPeriodId,
-        title,
-        description,
-        sharePrice,
-        interestRate,
-        totalShares,
-      } = req.body;
+      const { companyId, title, description, sharePrice, totalShares, investmentOptions } =
+        req.body;
+
+      // Validate required fields
+      if (!companyId || !title || !sharePrice || !totalShares || !investmentOptions) {
+        res.status(400).json({
+          success: false,
+          message:
+            'Missing required fields: companyId, title, sharePrice, totalShares, investmentOptions',
+        });
+        return;
+      }
 
       if (!req.user) {
         res.status(401).json({
@@ -39,14 +42,48 @@ export class InvestmentRoundController {
         return;
       }
 
-      const investmentRound = await InvestmentRoundService.createInvestmentRound({
+      // Validate investment options
+      if (!Array.isArray(investmentOptions) || investmentOptions.length === 0) {
+        res.status(400).json({
+          success: false,
+          message: 'At least one investment option must be provided',
+        });
+        return;
+      }
+
+      // Validate each investment option
+      const validDurations = [3, 6, 12, 24];
+      for (const option of investmentOptions) {
+        if (!validDurations.includes(option.duration)) {
+          res.status(400).json({
+            success: false,
+            message: `Invalid investment duration: ${option.duration}. Must be 3, 6, 12, or 24 months`,
+          });
+          return;
+        }
+        if (!option.interestRate || option.interestRate < 0 || option.interestRate > 100) {
+          res.status(400).json({
+            success: false,
+            message: 'Interest rate must be between 0 and 100',
+          });
+          return;
+        }
+        if (!option.minInvestment || option.minInvestment < 1) {
+          res.status(400).json({
+            success: false,
+            message: 'Minimum investment must be at least 1',
+          });
+          return;
+        }
+      }
+
+      const investmentRound = await InvestmentService.createInvestmentRound({
         companyId: new mongoose.Types.ObjectId(companyId),
-        globalPeriodId: new mongoose.Types.ObjectId(globalPeriodId),
         title,
         description,
         sharePrice,
-        interestRate,
         totalShares,
+        investmentOptions,
         createdBy: new mongoose.Types.ObjectId(createdBy),
       });
 
@@ -79,7 +116,7 @@ export class InvestmentRoundController {
       const { roundId } = req.params;
       const updates = req.body;
 
-      const updatedRound = await InvestmentRoundService.updateInvestmentRound(roundId, updates);
+      const updatedRound = await InvestmentService.updateInvestmentRound(roundId, updates);
 
       res.status(200).json({
         success: true,
@@ -116,14 +153,7 @@ export class InvestmentRoundController {
    */
   static async getInvestmentRounds(req: Request, res: Response): Promise<void> {
     try {
-      const { companyId, status, includeStats } = req.query;
-
-      const filter: any = {};
-      if (companyId) filter.companyId = companyId as string;
-      if (status) filter.status = status as string;
-      if (includeStats) filter.includeStats = includeStats === 'true';
-
-      const rounds = await InvestmentRoundService.getInvestmentRounds(filter);
+      const rounds = await InvestmentService.getAvailableInvestmentRounds();
 
       res.status(200).json({
         success: true,
@@ -146,7 +176,7 @@ export class InvestmentRoundController {
     try {
       const { roundId } = req.params;
 
-      const round = await InvestmentRoundService.getInvestmentRoundById(roundId);
+      const round = await InvestmentService.getInvestmentRoundById(roundId);
 
       res.status(200).json({
         success: true,
@@ -169,34 +199,39 @@ export class InvestmentRoundController {
   }
 
   /**
-   * Get current active investment round
+   * Get current active investment round for a company
    */
   static async getActiveInvestmentRound(req: Request, res: Response): Promise<void> {
     try {
       const { companyId } = req.query;
 
-      const round = await InvestmentRoundService.getActiveInvestmentRound(companyId as string);
-
-      if (!round) {
-        res.status(404).json({
+      if (!companyId) {
+        res.status(400).json({
           success: false,
-          message: companyId
-            ? 'No active investment round found for this company'
-            : 'No active investment round found',
+          message: 'Company ID is required',
         });
         return;
       }
 
+      const result = await InvestmentService.getCompanyInvestmentOptions(companyId as string);
+
       res.status(200).json({
         success: true,
         message: 'Active investment round retrieved successfully',
-        data: round,
+        data: result,
       });
     } catch (error) {
-      res.status(500).json({
-        success: false,
-        message: 'Internal server error',
-      });
+      if (error instanceof NotFoundError) {
+        res.status(404).json({
+          success: false,
+          message: error.message,
+        });
+      } else {
+        res.status(500).json({
+          success: false,
+          message: 'Internal server error',
+        });
+      }
     }
   }
 
@@ -207,7 +242,7 @@ export class InvestmentRoundController {
     try {
       const { roundId } = req.params;
 
-      await InvestmentRoundService.deleteInvestmentRound(roundId);
+      await InvestmentService.deleteInvestmentRound(roundId);
 
       res.status(200).json({
         success: true,
@@ -240,7 +275,7 @@ export class InvestmentRoundController {
     try {
       const { roundId } = req.params;
 
-      const stats = await InvestmentRoundService.getInvestmentRoundStats(roundId);
+      const stats = await InvestmentService.getInvestmentRoundStats(roundId);
 
       res.status(200).json({
         success: true,
@@ -267,11 +302,11 @@ export class InvestmentRoundController {
    */
   static async updateInvestmentRoundStatuses(req: Request, res: Response): Promise<void> {
     try {
-      await InvestmentRoundService.updateInvestmentRoundStatus();
-
+      // Note: This functionality would need to be implemented in InvestmentService
+      // For now, we'll return a placeholder response
       res.status(200).json({
         success: true,
-        message: 'Investment round statuses updated successfully',
+        message: 'Investment round statuses update functionality not yet implemented',
       });
     } catch (error) {
       res.status(500).json({
@@ -289,7 +324,7 @@ export class InvestmentRoundController {
       const { companyId } = req.params;
       const { status } = req.query;
 
-      const rounds = await InvestmentRoundService.getCompanyInvestmentRounds(
+      const rounds = await InvestmentService.getCompanyInvestmentRounds(
         companyId,
         status as string
       );
@@ -315,7 +350,7 @@ export class InvestmentRoundController {
     try {
       const { companyId } = req.params;
 
-      const stats = await InvestmentRoundService.getCompanyInvestmentStats(companyId);
+      const stats = await InvestmentService.getCompanyInvestmentStats(companyId);
 
       res.status(200).json({
         success: true,

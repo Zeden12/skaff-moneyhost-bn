@@ -3,7 +3,6 @@ import InvestmentRound, { IInvestmentRound } from '../models/investment-round.mo
 import GlobalInvestmentPeriod, {
   IGlobalInvestmentPeriod,
 } from '../models/global-investment-period.model';
-import { ValidationError } from '../errors/validation.error';
 import { NotFoundError } from '../errors/notfound.error';
 import mongoose from 'mongoose';
 
@@ -11,118 +10,118 @@ export class UserInvestmentService {
   /**
    * Purchase shares in a company (User action)
    */
-  static async purchaseShares(data: {
-    userId: mongoose.Types.ObjectId;
-    companyId: mongoose.Types.ObjectId;
-    sharesQuantity: number;
-  }): Promise<{
-    investment: IUserInvestment;
-    message: string;
-  }> {
-    const { userId, companyId, sharesQuantity } = data;
+  // static async purchaseShares(data: {
+  //   userId: mongoose.Types.ObjectId;
+  //   companyId: mongoose.Types.ObjectId;
+  //   sharesQuantity: number;
+  // }): Promise<{
+  //   investment: IUserInvestment;
+  //   message: string;
+  // }> {
+  //   const { userId, companyId, sharesQuantity } = data;
 
-    // 1. Check if there's an active global investment period
-    const globalPeriod = await GlobalInvestmentPeriod.findOne({
-      isActive: true,
-      status: 'active',
-    });
+  //   // 1. Check if there's an active global investment period
+  //   const globalPeriod = await GlobalInvestmentPeriod.findOne({
+  //     isActive: true,
+  //     status: 'active',
+  //   });
 
-    if (!globalPeriod) {
-      throw new ValidationError('No active investment period available');
-    }
+  //   if (!globalPeriod) {
+  //     throw new ValidationError('No active investment period available');
+  //   }
 
-    // 2. Verify we're within the investment time window
-    const now = new Date();
-    if (now < globalPeriod.investmentStartDate || now > globalPeriod.investmentEndDate) {
-      throw new ValidationError('Investment window is not currently open');
-    }
+  //   // 2. Verify we're within the investment time window
+  //   const now = new Date();
+  //   if (now < globalPeriod.investmentStartDate || now > globalPeriod.investmentEndDate) {
+  //     throw new ValidationError('Investment window is not currently open');
+  //   }
 
-    // 3. Find the company's investment round for this global period
-    const investmentRound = await InvestmentRound.findOne({
-      companyId,
-      // In the new system, all rounds should be tied to the global period
-      status: { $in: ['upcoming', 'active'] },
-    });
+  //   // 3. Find the company's investment round for this global period
+  //   const investmentRound = await InvestmentRound.findOne({
+  //     companyId,
+  //     // In the new system, all rounds should be tied to the global period
+  //     status: { $in: ['upcoming', 'active'] },
+  //   });
 
-    if (!investmentRound) {
-      throw new NotFoundError('No investment round found for this company');
-    }
+  //   if (!investmentRound) {
+  //     throw new NotFoundError('No investment round found for this company');
+  //   }
 
-    // 4. Check if user already has an investment in this company for this period
-    const existingInvestment = await UserInvestment.findOne({
-      userId,
-      companyId,
-      globalPeriodId: globalPeriod._id,
-    });
+  //   // 4. Check if user already has an investment in this company for this period
+  //   const existingInvestment = await UserInvestment.findOne({
+  //     userId,
+  //     companyId,
+  //     globalPeriodId: globalPeriod._id,
+  //   });
 
-    if (existingInvestment) {
-      throw new ValidationError('You have already invested in this company for the current period');
-    }
+  //   if (existingInvestment) {
+  //     throw new ValidationError('You have already invested in this company for the current period');
+  //   }
 
-    // 5. Validate share availability
-    if (sharesQuantity > investmentRound.availableShares) {
-      throw new ValidationError(
-        `Only ${investmentRound.availableShares} shares available. You requested ${sharesQuantity}.`
-      );
-    }
+  //   // 5. Validate share availability
+  //   if (sharesQuantity > investmentRound.availableShares) {
+  //     throw new ValidationError(
+  //       `Only ${investmentRound.availableShares} shares available. You requested ${sharesQuantity}.`
+  //     );
+  //   }
 
-    if (sharesQuantity < 1) {
-      throw new ValidationError('Minimum purchase is 1 share');
-    }
+  //   if (sharesQuantity < 1) {
+  //     throw new ValidationError('Minimum purchase is 1 share');
+  //   }
 
-    // 6. Calculate investment amounts
-    const totalInvested = sharesQuantity * investmentRound.sharePrice;
-    const expectedReturn = totalInvested + (totalInvested * investmentRound.interestRate) / 100;
+  //   // 6. Calculate investment amounts
+  //   const totalInvested = sharesQuantity * investmentRound.sharePrice;
+  //   const expectedReturn = totalInvested + (totalInvested * investmentRound.interestRate) / 100;
 
-    // 7. Create the investment record using a transaction
-    const session = await mongoose.startSession();
-    session.startTransaction();
+  //   // 7. Create the investment record using a transaction
+  //   const session = await mongoose.startSession();
+  //   session.startTransaction();
 
-    try {
-      // Create user investment
-      const userInvestment = new UserInvestment({
-        userId,
-        companyId,
-        globalPeriodId: globalPeriod._id,
-        investmentRoundId: investmentRound._id,
-        sharesOwned: sharesQuantity,
-        sharePrice: investmentRound.sharePrice,
-        totalInvested,
-        interestRate: investmentRound.interestRate,
-        expectedReturn,
-        status: 'active',
-        investmentDate: now,
-        maturityDate: globalPeriod.maturityDate,
-      });
+  //   try {
+  //     // Create user investment
+  //     const userInvestment = new UserInvestment({
+  //       userId,
+  //       companyId,
+  //       globalPeriodId: globalPeriod._id,
+  //       investmentRoundId: investmentRound._id,
+  //       sharesOwned: sharesQuantity,
+  //       sharePrice: investmentRound.sharePrice,
+  //       totalInvested,
+  //       interestRate: investmentRound.interestRate,
+  //       expectedReturn,
+  //       status: 'active',
+  //       investmentDate: now,
+  //       maturityDate: globalPeriod.maturityDate,
+  //     });
 
-      await userInvestment.save({ session });
+  //     await userInvestment.save({ session });
 
-      // Update investment round statistics
-      investmentRound.soldShares += sharesQuantity;
-      investmentRound.availableShares -= sharesQuantity;
-      investmentRound.totalInvestmentAmount += totalInvested;
-      await investmentRound.save({ session });
+  //     // Update investment round statistics
+  //     investmentRound.soldShares += sharesQuantity;
+  //     investmentRound.availableShares -= sharesQuantity;
+  //     investmentRound.totalInvestmentAmount += totalInvested;
+  //     await investmentRound.save({ session });
 
-      await session.commitTransaction();
+  //     await session.commitTransaction();
 
-      // Populate the investment for return
-      await userInvestment.populate([
-        { path: 'companyId', select: 'name type' },
-        { path: 'globalPeriodId', select: 'title maturityDate' },
-        { path: 'investmentRoundId', select: 'title sharePrice interestRate' },
-      ]);
+  //     // Populate the investment for return
+  //     await userInvestment.populate([
+  //       { path: 'companyId', select: 'name type' },
+  //       { path: 'globalPeriodId', select: 'title maturityDate' },
+  //       { path: 'investmentRoundId', select: 'title sharePrice interestRate' },
+  //     ]);
 
-      return {
-        investment: userInvestment,
-        message: `Successfully purchased ${sharesQuantity} shares for $${totalInvested.toFixed(2)}. Expected return: $${expectedReturn.toFixed(2)}`,
-      };
-    } catch (error) {
-      await session.abortTransaction();
-      throw error;
-    } finally {
-      session.endSession();
-    }
-  }
+  //     return {
+  //       investment: userInvestment,
+  //       message: `Successfully purchased ${sharesQuantity} shares for $${totalInvested.toFixed(2)}. Expected return: $${expectedReturn.toFixed(2)}`,
+  //     };
+  //   } catch (error) {
+  //     await session.abortTransaction();
+  //     throw error;
+  //   } finally {
+  //     session.endSession();
+  //   }
+  // }
 
   /**
    * Get user's investment portfolio
@@ -264,48 +263,48 @@ export class UserInvestmentService {
   /**
    * Calculate potential returns for a given investment
    */
-  static async calculatePotentialReturns(
-    companyId: string,
-    sharesQuantity: number
-  ): Promise<{
-    sharePrice: number;
-    interestRate: number;
-    totalInvestment: number;
-    expectedReturn: number;
-    profit: number;
-    maturityDate: Date | null;
-  }> {
-    // Get current global period
-    const globalPeriod = await GlobalInvestmentPeriod.findOne({
-      isActive: true,
-      status: 'active',
-    });
+  // static async calculatePotentialReturns(
+  //   companyId: string,
+  //   sharesQuantity: number
+  // ): Promise<{
+  //   sharePrice: number;
+  //   interestRate: number;
+  //   totalInvestment: number;
+  //   expectedReturn: number;
+  //   profit: number;
+  //   maturityDate: Date | null;
+  // }> {
+  //   // Get current global period
+  //   const globalPeriod = await GlobalInvestmentPeriod.findOne({
+  //     isActive: true,
+  //     status: 'active',
+  //   });
 
-    if (!globalPeriod) {
-      throw new ValidationError('No active investment period');
-    }
+  //   if (!globalPeriod) {
+  //     throw new ValidationError('No active investment period');
+  //   }
 
-    // Get company's investment round
-    const investmentRound = await InvestmentRound.findOne({
-      companyId,
-      status: { $in: ['upcoming', 'active'] },
-    });
+  //   // Get company's investment round
+  //   const investmentRound = await InvestmentRound.findOne({
+  //     companyId,
+  //     status: { $in: ['upcoming', 'active'] },
+  //   });
 
-    if (!investmentRound) {
-      throw new NotFoundError('No investment round found for this company');
-    }
+  //   if (!investmentRound) {
+  //     throw new NotFoundError('No investment round found for this company');
+  //   }
 
-    const totalInvestment = sharesQuantity * investmentRound.sharePrice;
-    const expectedReturn = totalInvestment + (totalInvestment * investmentRound.interestRate) / 100;
-    const profit = expectedReturn - totalInvestment;
+  //   const totalInvestment = sharesQuantity * investmentRound.sharePrice;
+  //   const expectedReturn = totalInvestment + (totalInvestment * investmentRound.interestRate) / 100;
+  //   const profit = expectedReturn - totalInvestment;
 
-    return {
-      sharePrice: investmentRound.sharePrice,
-      interestRate: investmentRound.interestRate,
-      totalInvestment,
-      expectedReturn,
-      profit,
-      maturityDate: globalPeriod.maturityDate,
-    };
-  }
+  //   return {
+  //     sharePrice: investmentRound.sharePrice,
+  //     interestRate: investmentRound.interestRate,
+  //     totalInvestment,
+  //     expectedReturn,
+  //     profit,
+  //     maturityDate: globalPeriod.maturityDate,
+  //   };
+  // }
 }

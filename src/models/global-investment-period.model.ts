@@ -6,8 +6,7 @@ export interface IGlobalInvestmentPeriod extends Document {
   description?: string;
   investmentStartDate: Date;
   investmentEndDate: Date;
-  maturityDate: Date; // Auto-calculated: investmentEndDate + 3 months
-  status: 'upcoming' | 'active' | 'closed' | 'matured' | 'paid_out';
+  status: 'upcoming' | 'active' | 'closed' | 'completed';
   isActive: boolean; // Only one global period can be active at a time
   createdBy: mongoose.Types.ObjectId;
   createdAt: Date;
@@ -35,13 +34,9 @@ const GlobalInvestmentPeriodSchema = new Schema(
       type: Date,
       required: true,
     },
-    maturityDate: {
-      type: Date,
-      required: false, // Auto-calculated in pre-save middleware
-    },
     status: {
       type: String,
-      enum: ['upcoming', 'active', 'closed', 'matured', 'paid_out'],
+      enum: ['upcoming', 'active', 'closed', 'completed'],
       default: 'upcoming',
     },
     isActive: {
@@ -59,7 +54,6 @@ const GlobalInvestmentPeriodSchema = new Schema(
 
 // Indexes for better query performance
 GlobalInvestmentPeriodSchema.index({ status: 1 });
-GlobalInvestmentPeriodSchema.index({ isActive: 1 });
 GlobalInvestmentPeriodSchema.index({ investmentStartDate: 1, investmentEndDate: 1 });
 
 // Ensure only one global period can be active at a time
@@ -68,16 +62,9 @@ GlobalInvestmentPeriodSchema.index(
   { unique: true, partialFilterExpression: { isActive: true } }
 );
 
-// Pre-save middleware to calculate maturity date and validate dates
+// Pre-save middleware to validate dates and manage active status
 GlobalInvestmentPeriodSchema.pre('save', async function (next) {
   try {
-    // Calculate maturity date (3 months after investment end date) if not already set
-    if (!this.maturityDate) {
-      const threeMonthsLater = new Date(this.investmentEndDate);
-      threeMonthsLater.setMonth(threeMonthsLater.getMonth() + 3);
-      this.maturityDate = threeMonthsLater;
-    }
-
     // Validate dates
     if (this.investmentStartDate >= this.investmentEndDate) {
       return next(new Error('Investment start date must be before end date'));
@@ -102,14 +89,6 @@ GlobalInvestmentPeriodSchema.virtual('daysRemainingForInvestment').get(function 
   const now = new Date();
   const timeDiff = this.investmentEndDate.getTime() - now.getTime();
   return Math.max(0, Math.ceil(timeDiff / (1000 * 3600 * 24)));
-});
-
-// Virtual for calculating days until maturity
-GlobalInvestmentPeriodSchema.virtual('daysUntilMaturity').get(function () {
-  if (!this.maturityDate) return 0;
-  const now = new Date();
-  const timeDiff = this.maturityDate.getTime() - now.getTime();
-  return Math.ceil(timeDiff / (1000 * 3600 * 24));
 });
 
 export default mongoose.model<IGlobalInvestmentPeriod>(

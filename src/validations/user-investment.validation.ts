@@ -4,11 +4,17 @@ import { validationMiddleware } from '../utils/validation.utils';
 export const purchaseSharesSchema = z.object({
   companyId: z.string().regex(/^[0-9a-fA-F]{24}$/, { message: 'Invalid company ID format' }),
 
-  sharesQuantity: z
+  investmentDuration: z
     .number()
-    .int({ message: 'Shares quantity must be an integer' })
-    .min(1, { message: 'Minimum purchase is 1 share' })
-    .max(10000, { message: 'Maximum purchase is 10,000 shares per transaction' }),
+    .int({ message: 'Investment duration must be an integer' })
+    .refine((val) => [3, 6, 12, 24].includes(val), {
+      message: 'Investment duration must be 3, 6, 12, or 24 months',
+    }),
+
+  investmentAmount: z
+    .number()
+    .min(1, { message: 'Investment amount must be at least 1' })
+    .positive({ message: 'Investment amount must be positive' }),
 });
 
 export type PurchaseSharesInput = z.infer<typeof purchaseSharesSchema>;
@@ -37,10 +43,6 @@ export type InvestmentParamsInput = z.infer<typeof investmentParamsSchema>;
 
 export const calculateReturnsQuerySchema = z.object({
   companyId: z.string().regex(/^[0-9a-fA-F]{24}$/, { message: 'Invalid company ID format' }),
-
-  sharesQuantity: z
-    .string()
-    .regex(/^\d+$/, { message: 'Shares quantity must be a positive integer' }),
 });
 
 export type CalculateReturnsQueryInput = z.infer<typeof calculateReturnsQuerySchema>;

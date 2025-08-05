@@ -1,5 +1,15 @@
 import mongoose, { Schema, Document } from 'mongoose';
 
+// Investment duration options
+export type InvestmentDuration = 3 | 6 | 12 | 24; // months
+
+export interface IInvestmentOption {
+  duration: InvestmentDuration; // 3, 6, 12, or 24 months
+  interestRate: number; // Annual interest rate percentage
+  minInvestment: number; // Minimum investment amount
+  maxInvestment?: number; // Maximum investment amount (optional)
+}
+
 export interface IInvestmentRound extends Document {
   _id: mongoose.Types.ObjectId;
   companyId: mongoose.Types.ObjectId;
@@ -7,8 +17,7 @@ export interface IInvestmentRound extends Document {
   title: string;
   description?: string;
   sharePrice: number;
-  interestRate: number;
-  maturityDate?: Date;
+  investmentOptions: IInvestmentOption[]; // Multiple duration options with different rates
   status: 'upcoming' | 'active' | 'closed' | 'matured' | 'paid_out';
   totalShares: number;
   availableShares: number;
@@ -47,16 +56,30 @@ const InvestmentRoundSchema = new Schema(
       required: true,
       min: 0.01,
     },
-    interestRate: {
-      type: Number,
-      required: true,
-      min: 0,
-      max: 100,
-    },
-    maturityDate: {
-      type: Date,
-      required: false,
-    },
+    investmentOptions: [
+      {
+        duration: {
+          type: Number,
+          required: true,
+          enum: [3, 6, 12, 24], // Only allow 3, 6, 12, or 24 months
+        },
+        interestRate: {
+          type: Number,
+          required: true,
+          min: 0,
+          max: 100,
+        },
+        minInvestment: {
+          type: Number,
+          required: true,
+          min: 1,
+        },
+        maxInvestment: {
+          type: Number,
+          min: 1,
+        },
+      },
+    ],
     status: {
       type: String,
       enum: ['upcoming', 'active', 'closed', 'matured', 'paid_out'],
@@ -96,14 +119,22 @@ InvestmentRoundSchema.index({ status: 1 });
 InvestmentRoundSchema.index({ companyId: 1, status: 1 });
 InvestmentRoundSchema.index({ globalPeriodId: 1 });
 InvestmentRoundSchema.index({ companyId: 1, globalPeriodId: 1 });
-InvestmentRoundSchema.index({ maturityDate: 1 });
 
-// Pre-save middleware to initialize available shares
+// Pre-save middleware to initialize available shares and validate investment options
 InvestmentRoundSchema.pre('save', function (next) {
   try {
     // Initialize availableShares if not set
     if (!this.availableShares) {
       this.availableShares = this.totalShares;
+    }
+
+    // Validate that investment options are properly configured
+    if (this.investmentOptions && this.investmentOptions.length > 0) {
+      for (const option of this.investmentOptions) {
+        if (option.maxInvestment && option.maxInvestment < option.minInvestment) {
+          throw new Error('Maximum investment cannot be less than minimum investment');
+        }
+      }
     }
 
     next();
@@ -112,12 +143,19 @@ InvestmentRoundSchema.pre('save', function (next) {
   }
 });
 
-// Virtual for calculating days until maturity
-InvestmentRoundSchema.virtual('daysUntilMaturity').get(function () {
-  if (!this.maturityDate) return 0;
-  const now = new Date();
-  const timeDiff = this.maturityDate.getTime() - now.getTime();
-  return Math.ceil(timeDiff / (1000 * 3600 * 24));
-});
+// Method to get investment option by duration
+InvestmentRoundSchema.methods.getInvestmentOption = function (duration: InvestmentDuration) {
+  return this.investmentOptions.find((option: IInvestmentOption) => option.duration === duration);
+};
+
+// Method to calculate maturity date for a specific investment
+InvestmentRoundSchema.methods.calculateMaturityDate = function (
+  investmentDate: Date,
+  duration: InvestmentDuration
+) {
+  const maturityDate = new Date(investmentDate);
+  maturityDate.setMonth(maturityDate.getMonth() + duration);
+  return maturityDate;
+};
 
 export default mongoose.model<IInvestmentRound>('InvestmentRound', InvestmentRoundSchema);

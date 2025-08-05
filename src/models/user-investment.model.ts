@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { InvestmentDuration } from './investment-round.model';
 
 export interface IUserInvestment extends Document {
   _id: mongoose.Types.ObjectId;
@@ -9,6 +10,7 @@ export interface IUserInvestment extends Document {
   sharesOwned: number;
   sharePrice: number;
   totalInvested: number;
+  investmentDuration: InvestmentDuration;
   interestRate: number;
   expectedReturn: number;
   status: 'active' | 'matured' | 'paid_out' | 'cancelled';
@@ -57,6 +59,11 @@ const UserInvestmentSchema = new Schema(
       required: true,
       min: 0.01,
     },
+    investmentDuration: {
+      type: Number,
+      required: true,
+      enum: [3, 6, 12, 24],
+    },
     interestRate: {
       type: Number,
       required: true,
@@ -88,12 +95,13 @@ const UserInvestmentSchema = new Schema(
 );
 
 // Compound indexes for better query performance
-UserInvestmentSchema.index({ userId: 1, companyId: 1, globalPeriodId: 1 }, { unique: true }); // One investment per user per company per period
+UserInvestmentSchema.index({ userId: 1, companyId: 1, globalPeriodId: 1, investmentDuration: 1 }); // Allow multiple investments with different durations
 UserInvestmentSchema.index({ userId: 1, status: 1 });
 UserInvestmentSchema.index({ companyId: 1, globalPeriodId: 1, status: 1 });
 UserInvestmentSchema.index({ globalPeriodId: 1, status: 1 });
 UserInvestmentSchema.index({ investmentRoundId: 1, status: 1 });
 UserInvestmentSchema.index({ maturityDate: 1, status: 1 });
+UserInvestmentSchema.index({ investmentDuration: 1, status: 1 });
 
 // Virtual for calculating days until maturity
 UserInvestmentSchema.virtual('daysUntilMaturity').get(function () {
