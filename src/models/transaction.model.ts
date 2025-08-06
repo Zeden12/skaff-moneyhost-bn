@@ -7,10 +7,11 @@ export interface ITransaction extends Document {
   amount: number;
   description?: string;
   status: 'pending' | 'completed' | 'failed';
-  transactionType: 'peer_to_peer';
+  transactionType: 'peer_to_peer' | 'investment' | 'payout';
   transactionReference: string;
   failureReason?: string;
   completedAt?: Date;
+  relatedInvestmentId?: mongoose.Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -43,7 +44,7 @@ const TransactionSchema = new Schema(
     },
     transactionType: {
       type: String,
-      enum: ['peer_to_peer'],
+      enum: ['peer_to_peer', 'investment', 'payout'],
       default: 'peer_to_peer',
     },
     transactionReference: {
@@ -52,7 +53,13 @@ const TransactionSchema = new Schema(
       required: true,
     },
     failureReason: String,
-    completedAt: Date,
+    completedAt: {
+      type: Date,
+    },
+    relatedInvestmentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'UserInvestment',
+    },
   },
   { timestamps: true }
 );

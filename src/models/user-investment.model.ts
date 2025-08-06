@@ -18,6 +18,7 @@ export interface IUserInvestment extends Document {
   maturityDate: Date;
   payoutDate?: Date;
   payoutAmount?: number;
+  paidOutAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -90,18 +91,23 @@ const UserInvestmentSchema = new Schema(
     },
     payoutDate: Date,
     payoutAmount: Number,
+    paidOutAt: Date,
   },
   { timestamps: true }
 );
 
 // Compound indexes for better query performance
-UserInvestmentSchema.index({ userId: 1, companyId: 1, globalPeriodId: 1, investmentDuration: 1 }); // Allow multiple investments with different durations
+// Note: Allowing multiple investments per user in same round with different durations
+UserInvestmentSchema.index({ userId: 1, companyId: 1, globalPeriodId: 1, investmentDuration: 1 });
 UserInvestmentSchema.index({ userId: 1, status: 1 });
 UserInvestmentSchema.index({ companyId: 1, globalPeriodId: 1, status: 1 });
 UserInvestmentSchema.index({ globalPeriodId: 1, status: 1 });
 UserInvestmentSchema.index({ investmentRoundId: 1, status: 1 });
 UserInvestmentSchema.index({ maturityDate: 1, status: 1 });
 UserInvestmentSchema.index({ investmentDuration: 1, status: 1 });
+
+// Remove any unique constraints that might prevent multiple investments
+// Users should be able to invest multiple times in same round with different durations
 
 // Virtual for calculating days until maturity
 UserInvestmentSchema.virtual('daysUntilMaturity').get(function () {

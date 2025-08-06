@@ -5,6 +5,7 @@ import InvestmentRound, {
 } from '../models/investment-round.model';
 import UserInvestment, { IUserInvestment } from '../models/user-investment.model';
 import GlobalInvestmentPeriod from '../models/global-investment-period.model';
+import { WalletService } from './wallet.service';
 import { ValidationError } from '../errors/validation.error';
 import { NotFoundError } from '../errors/notfound.error';
 import { ForbiddenError } from '../errors/forbidden.error';
@@ -178,7 +179,56 @@ export class InvestmentService {
     const timeInYears = data.investmentDuration / 12;
     const expectedReturn = principal + annualInterest * timeInYears;
 
-    // Create user investment
+    // WALLET INTEGRATION: Check user balance and transfer funds
+    const userBalance = await WalletService.checkBalance('user', data.userId);
+    if (userBalance < principal) {
+      throw new ValidationError(
+        `Insufficient wallet balance. Available: $${userBalance}, Required: $${principal}`
+      );
+    }
+
+    // Check if user already has investment in this round with same duration
+    const existingInvestment = await UserInvestment.findOne({
+      userId: data.userId,
+      investmentRoundId: investmentRound._id,
+      investmentDuration: data.investmentDuration,
+      status: 'active',
+    });
+
+    if (existingInvestment) {
+      // Update existing investment instead of creating new one
+      const session = await mongoose.startSession();
+      try {
+        await session.withTransaction(async () => {
+          // Transfer funds from user to company
+          await WalletService.transferInvestmentFunds({
+            userId: data.userId,
+            companyId: data.companyId,
+            amount: principal,
+            investmentId: existingInvestment._id,
+            description: `Additional investment in ${investmentRound.title} - ${data.investmentDuration} months`,
+          });
+
+          // Update existing investment
+          existingInvestment.sharesOwned += sharesToBuy;
+          existingInvestment.totalInvested += principal;
+          existingInvestment.expectedReturn += expectedReturn - principal; // Add only the profit part
+          await existingInvestment.save({ session });
+
+          // Update investment round
+          investmentRound.availableShares -= sharesToBuy;
+          investmentRound.soldShares += sharesToBuy;
+          investmentRound.totalInvestmentAmount += principal;
+          await investmentRound.save({ session });
+        });
+      } finally {
+        await session.endSession();
+      }
+
+      return existingInvestment;
+    }
+
+    // Create new investment if none exists with same duration
     const userInvestment = new UserInvestment({
       userId: data.userId,
       companyId: data.companyId,
@@ -195,16 +245,26 @@ export class InvestmentService {
       status: 'active',
     });
 
-    // Update investment round
-    investmentRound.availableShares -= sharesToBuy;
-    investmentRound.soldShares += sharesToBuy;
-    investmentRound.totalInvestmentAmount += principal;
-
-    // Save both in transaction
+    // Save investment and process wallet transfer in a transaction
     const session = await mongoose.startSession();
     try {
       await session.withTransaction(async () => {
+        // Save the investment
         await userInvestment.save({ session });
+
+        // Transfer funds from user to company
+        await WalletService.transferInvestmentFunds({
+          userId: data.userId,
+          companyId: data.companyId,
+          amount: principal,
+          investmentId: userInvestment._id,
+          description: `Investment in ${investmentRound.title} - ${data.investmentDuration} months`,
+        });
+
+        // Update investment round
+        investmentRound.availableShares -= sharesToBuy;
+        investmentRound.soldShares += sharesToBuy;
+        investmentRound.totalInvestmentAmount += principal;
         await investmentRound.save({ session });
       });
     } finally {
