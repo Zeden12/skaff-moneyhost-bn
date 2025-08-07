@@ -11,6 +11,8 @@ import investmentRoundRoutes from './investment-round.routes';
 import userInvestmentRoutes from './user-investment.routes';
 import globalInvestmentPeriodRoutes from './global-investment-period.routes';
 import walletRoutes from './wallet.routes';
+import companySavingsRoutes from './company-savings.routes';
+import companySavingsWithdrawalRoutes from './company-savings-withdrawal.routes';
 
 const router = express.Router();
 
@@ -27,6 +29,8 @@ const routes = [
   { path: 'investments', route: userInvestmentRoutes },
   { path: 'global-periods', route: globalInvestmentPeriodRoutes },
   { path: 'wallet', route: walletRoutes },
+  { path: 'company-savings', route: companySavingsRoutes },
+  { path: 'company-savings-withdrawal', route: companySavingsWithdrawalRoutes },
 ];
 
 routes.forEach(({ path, route }) => {

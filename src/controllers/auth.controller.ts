@@ -323,4 +323,117 @@ export default class AuthController {
       }
     }
   }
+
+  /**
+   * Company login
+   */
+  public static async loginCompany(req: Request, res: Response): Promise<void> {
+    try {
+      const loginData = req.body;
+
+      const { company, token } = await AuthService.loginCompany(loginData);
+
+      // Log successful company login
+      try {
+        await LogUtils.logUserLogin(company.email, 'COMPANY', {
+          loginTime: new Date(),
+          ipAddress: req.ip,
+          userAgent: req.get('User-Agent'),
+        });
+      } catch (logError) {
+        console.error('Failed to log company login:', logError);
+      }
+
+      // Set token in HTTP-only cookie (separate from user token)
+      res.cookie('companyToken', token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      });
+
+      res.status(200).json({
+        success: true,
+        data: {
+          company,
+          token,
+        },
+        message: 'Company login successful',
+      });
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.message === 'Invalid credentials') {
+          res.status(401).json({ success: false, error: error.message });
+        } else {
+          res.status(500).json({ success: false, message: error.message, error: 'Server Error' });
+        }
+      } else {
+        res.status(500).json({ success: false, error: 'Server Error' });
+      }
+    }
+  }
+
+  /**
+   * Company logout
+   */
+  public static async logoutCompany(req: Request, res: Response): Promise<void> {
+    try {
+      // Log logout if company is authenticated
+      if (req.company) {
+        try {
+          await LogUtils.logUserLogout(req.company.email, 'COMPANY', {
+            logoutTime: new Date(),
+            ipAddress: req.ip,
+            userAgent: req.get('User-Agent'),
+          });
+        } catch (logError) {
+          console.error('Failed to log company logout:', logError);
+        }
+      }
+
+      // Clear the company token cookie
+      res.clearCookie('companyToken', {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+      });
+
+      res.status(200).json({
+        success: true,
+        message: 'Company logout successful',
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, error: 'Server Error' });
+    }
+  }
+
+  /**
+   * Get current company
+   */
+  public static async getCurrentCompany(req: Request, res: Response): Promise<void> {
+    try {
+      // The company is attached to the request by the auth middleware
+      if (!req.company) {
+        res.status(401).json({
+          success: false,
+          error: 'Not authenticated',
+        });
+        return;
+      }
+
+      // Convert to plain object and remove sensitive fields
+      const companyResponse = req.company.toObject();
+      delete companyResponse.password;
+
+      res.status(200).json({
+        success: true,
+        data: companyResponse,
+      });
+    } catch (error) {
+      res.status(500).json({
+        success: false,
+        error: 'Server Error',
+      });
+    }
+  }
 }

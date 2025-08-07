@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import User, { IUser } from '../models/user.model';
+import Company from '../models/company.model';
 import Agent from '../models/agent.model';
 import { Types } from 'mongoose';
 import config from '../config/env.config';
@@ -41,6 +42,28 @@ export interface IUserResponseData {
 
 export interface ILoginResponse {
   user: IUserResponseData;
+  token: string;
+}
+
+export interface ICompanyLoginData {
+  email: string;
+  password: string;
+}
+
+export interface ICompanyResponseData {
+  _id: string;
+  name: string;
+  type: string;
+  location: string;
+  email: string;
+  wallet?: string | Types.ObjectId;
+  savingsBalance: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface ICompanyLoginResponse {
+  company: ICompanyResponseData;
   token: string;
 }
 
@@ -288,5 +311,49 @@ export default class AuthService {
     agent.inviteTokenExpires = undefined;
     await agent.save();
     return user;
+  }
+
+  /**
+   * Company login
+   */
+  public static async loginCompany(loginData: ICompanyLoginData): Promise<ICompanyLoginResponse> {
+    try {
+      const company = await Company.findOne({ email: loginData.email });
+      if (!company) {
+        throw new Error('Invalid credentials');
+      }
+
+      const isPasswordValid = await bcrypt.compare(loginData.password, company.password);
+      if (!isPasswordValid) {
+        throw new Error('Invalid credentials');
+      }
+
+      // Generate JWT token for company
+      const token = jwt.sign(
+        {
+          id: company._id,
+          email: company.email,
+          type: 'company',
+        },
+        config.jwtSecret,
+        { expiresIn: '7d' }
+      );
+
+      // Remove password from company object
+      const { password: _, ...companyWithoutPassword } = company.toObject();
+
+      const companyResponse = {
+        ...companyWithoutPassword,
+        _id: String(companyWithoutPassword._id),
+        wallet: companyWithoutPassword.wallet?.toString(),
+      } as ICompanyResponseData;
+
+      return {
+        company: companyResponse,
+        token,
+      };
+    } catch (error) {
+      throw error;
+    }
   }
 }
