@@ -1,6 +1,7 @@
 import express from 'express';
 import WithdrawalController from '../controllers/withdrawal.controller';
 import { protect, isUser, isAdmin, isAgent } from '../middleware/auth.middleware';
+import { requireOTPForAmount } from '../middleware/otp.middleware';
 import {
   validateWithdrawal,
   validateAgentTransactionsQuery,
@@ -9,7 +10,14 @@ import {
 const router = express.Router();
 
 // User creates a withdrawal request
-router.post('/', protect, isUser, validateWithdrawal, WithdrawalController.createWithdrawal);
+router.post(
+  '/',
+  protect,
+  isUser,
+  validateWithdrawal,
+  requireOTPForAmount('withdrawal', 'amount'),
+  WithdrawalController.createWithdrawal
+);
 
 // Agent approves the withdrawal (first step)
 router.post('/:id/approve-agent', isAgent, protect, WithdrawalController.approveWithdrawalByAgent);

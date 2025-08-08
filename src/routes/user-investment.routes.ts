@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { UserInvestmentController } from '../controllers/user-investment.controller';
 import { protect } from '../middleware/auth.middleware';
+import { requireOTPForAmount } from '../middleware/otp.middleware';
 import {
   validatePurchaseShares,
   validateGetUserInvestmentsQuery,
@@ -12,7 +13,13 @@ const router = Router();
 // User investment operations (All require authentication)
 
 // Purchase shares in a company
-router.post('/purchase', protect, validatePurchaseShares, UserInvestmentController.purchaseShares);
+router.post(
+  '/purchase',
+  protect,
+  validatePurchaseShares,
+  requireOTPForAmount('investment', 'investmentAmount'),
+  UserInvestmentController.purchaseShares
+);
 
 // Get current investment opportunities
 router.get('/opportunities', protect, UserInvestmentController.getInvestmentOpportunities);

@@ -1,6 +1,7 @@
 import express from 'express';
 import TransactionController from '../controllers/transaction.controller';
 import { protect, isUser } from '../middleware/auth.middleware';
+import { requireOTPForAmount } from '../middleware/otp.middleware';
 import {
   validateCreateTransaction,
   validateTransactionHistoryQuery,
@@ -18,6 +19,7 @@ router.post(
   protect,
   isUser,
   validateCreateTransaction,
+  requireOTPForAmount('transfer', 'amount'),
   TransactionController.createTransaction
 );
 
