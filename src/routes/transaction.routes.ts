@@ -5,8 +5,12 @@ import {
   validateCreateTransaction,
   validateTransactionHistoryQuery,
 } from '../validations/transaction.validation';
+import vipRequestRoutes from './vip-request.routes';
 
 const router = express.Router();
+
+// VIP request routes
+router.use('/vip-requests', vipRequestRoutes);
 
 // Create a peer-to-peer transaction (transfer funds)
 router.post(
