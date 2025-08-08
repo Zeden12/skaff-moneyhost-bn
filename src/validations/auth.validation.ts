@@ -45,8 +45,6 @@ export type UpdatePasswordInput = z.infer<typeof updatePasswordSchema>;
 
 // Agent registration validation schema
 export const agentRegistrationSchema = z.object({
-  agentId: z.string().min(1, { message: 'Agent ID is required' }),
-  token: z.string().min(1, { message: 'Token is required' }),
   firstName: z.string().min(2, { message: 'First name must be at least 2 characters' }),
   lastName: z.string().min(2, { message: 'Last name must be at least 2 characters' }),
   phone: z.string().min(10, { message: 'Phone number must be at least 10 characters' }),

@@ -266,7 +266,14 @@ export default class AuthController {
 
   public static async registerAgent(req: Request, res: Response): Promise<void> {
     try {
-      const { agentId, token, firstName, lastName, phone, password } = req.body;
+      // we need to get these better
+      const { agentId, token } = req.query as { agentId: string; token: string };
+      if (!agentId || !token) {
+        res.status(400).json({ message: 'Missing or invalid query parameters' });
+      }
+
+      const { firstName, lastName, phone, password } = req.body;
+
       const user = await AuthService.registerAgent({
         agentId,
         token,

@@ -22,7 +22,7 @@ export class OTPController {
   static async generateOTP(req: Request, res: Response): Promise<void> {
     try {
       const { purpose, metadata } = req.body;
-      const userId = req.user?.id;
+      const userId = req.userId;
 
       if (!userId) {
         res.status(401).json({
@@ -82,7 +82,7 @@ export class OTPController {
   static async verifyOTP(req: Request, res: Response): Promise<void> {
     try {
       const { otp, purpose } = req.body;
-      const userId = req.user?.id;
+      const userId = req.userId;
 
       if (!userId) {
         res.status(401).json({
@@ -154,7 +154,7 @@ export class OTPController {
   static async resendOTP(req: Request, res: Response): Promise<void> {
     try {
       const { purpose, metadata } = req.body;
-      const userId = req.user?.id;
+      const userId = req.userId;
 
       if (!userId) {
         res.status(401).json({
