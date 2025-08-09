@@ -11,29 +11,32 @@ export default class VIPRequestService {
    */
   public static async createVIPRequest({
     userId,
-    toUserId,
+    receiverProfileShareId,
     amount,
     note,
   }: {
     userId: string;
-    toUserId: string;
+    receiverProfileShareId: string;
     amount: number;
     note?: string;
   }): Promise<IVIPRequest> {
-    // Validate users exist
-    const [user, toUser] = await Promise.all([User.findById(userId), User.findById(toUserId)]);
+    // Validate users exist (lookup recipient by profileShareId)
+    const [user, toUser] = await Promise.all([
+      User.findById(userId),
+      User.findOne({ profileShareId: receiverProfileShareId }),
+    ]);
 
     if (!user) throw new NotFoundError('User not found');
-    if (!toUser) throw new NotFoundError('Recipient not found');
+    if (!toUser) throw new NotFoundError('Recipient not found for provided profileShareId');
 
-    if (userId === toUserId) {
+    if (userId === toUser._id.toString()) {
       throw new ValidationError('Cannot create VIP request to yourself');
     }
 
     // Create VIP request
     const vipRequest = await VIPRequest.create({
       userId,
-      toUserId,
+      toUserId: toUser._id,
       amount,
       note,
       status: 'pending',
@@ -67,7 +70,11 @@ export default class VIPRequestService {
     requestId: string,
     adminId: string,
     adminNotes?: string
-  ): Promise<IVIPRequest> {
+  ): Promise<{
+    vipRequest: IVIPRequest;
+    transaction: import('../models/transaction.model').ITransaction;
+    receiverProfileShareId: string;
+  }> {
     const vipRequest = await VIPRequest.findById(requestId).populate('toUserId');
     if (!vipRequest) throw new NotFoundError('VIP request not found');
     if (vipRequest.status !== 'pending') throw new ValidationError('Request already processed');
@@ -76,10 +83,12 @@ export default class VIPRequestService {
     session.startTransaction();
 
     try {
-      // Execute the transfer with VIP bypass
-      await TransactionService.createTransaction({
+      // Execute the transfer with VIP bypass and capture the resulting transaction
+      // Extract the profileShareId from the populated toUserId
+      const receiverProfileShareId = (vipRequest.toUserId as any).profileShareId;
+      const transaction = await TransactionService.createTransaction({
         senderUserId: vipRequest.userId.toString(),
-        receiverProfileShareId: (vipRequest.toUserId as any).profileShareId,
+        receiverProfileShareId,
         amount: vipRequest.amount,
         description: vipRequest.note || 'VIP transfer',
         isVip: true, // This bypasses the limit check
@@ -92,7 +101,7 @@ export default class VIPRequestService {
       await vipRequest.save({ session });
 
       await session.commitTransaction();
-      return vipRequest;
+      return { vipRequest, transaction, receiverProfileShareId };
     } catch (error) {
       await session.abortTransaction();
       throw error;

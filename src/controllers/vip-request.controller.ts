@@ -16,11 +16,11 @@ export default class VIPRequestController {
         return;
       }
 
-      const { toUserId, amount, note } = req.body;
+      const { receiverProfileShareId, amount, note } = req.body;
 
       const vipRequest = await VIPRequestService.createVIPRequest({
         userId,
-        toUserId,
+        receiverProfileShareId,
         amount,
         note,
       });
@@ -32,12 +32,13 @@ export default class VIPRequestController {
             'VIP Transfer Request Created',
             req.user.email,
             'USER',
-            toUserId,
+            receiverProfileShareId,
             'USER',
             null,
             `User ${req.user.email} created VIP transfer request of $${amount}`,
             {
               vipRequestId: vipRequest._id,
+              receiverProfileShareId,
               amount,
               note,
               createdAt: new Date(),
@@ -124,7 +125,8 @@ export default class VIPRequestController {
       const { requestId } = req.params;
       const { adminNotes } = req.body;
 
-      const vipRequest = await VIPRequestService.approveRequest(requestId, adminId, adminNotes);
+      const { vipRequest, transaction, receiverProfileShareId } =
+        await VIPRequestService.approveRequest(requestId, adminId, adminNotes);
 
       // Log VIP request approval
       if (req.user) {
@@ -154,7 +156,7 @@ export default class VIPRequestController {
       res.status(200).json({
         success: true,
         message: 'VIP request approved and transfer completed',
-        data: { vipRequest },
+        data: { vipRequest, transaction, receiverProfileShareId },
       });
     } catch (error) {
       console.error('Error in approveVIPRequest:', error);

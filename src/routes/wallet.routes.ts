@@ -23,7 +23,7 @@ router.post('/admin/process-matured', isAdmin, WalletController.processMaturedIn
 router.post('/admin/lock-status', isAdmin, WalletController.setWalletLockStatus);
 router.get('/admin/company/:companyId', isAdmin, WalletController.getCompanyWalletInfo);
 
-// Company-specific payout management (New Admin Features)
+// Company-specific payout management
 router.get(
   '/admin/company/:companyId/matured',
   isAdmin,
