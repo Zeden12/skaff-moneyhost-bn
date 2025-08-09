@@ -57,15 +57,6 @@ export class OTPService {
       // Generate new OTP
       const otpCode = this.generateOTP();
 
-      // Create OTP record
-      const otpRecord = await OTP.create({
-        userId,
-        email: user.email,
-        otp: otpCode,
-        purpose,
-        metadata,
-      });
-
       // Send OTP via email
       const subject = this.getEmailSubject(purpose);
       const emailContent = this.getEmailContent(
@@ -80,7 +71,6 @@ export class OTPService {
       return {
         success: true,
         message: 'OTP sent successfully',
-        otpId: (otpRecord._id as any).toString(),
       };
     } catch (error) {
       console.error('Error creating OTP:', error);

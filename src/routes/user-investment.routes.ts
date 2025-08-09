@@ -17,7 +17,7 @@ router.post(
   '/purchase',
   protect,
   validatePurchaseShares,
-  requireOTPForAmount('investment', 'investmentAmount'),
+  requireOTPForAmount('investment', 'investmentAmount', 200),
   UserInvestmentController.purchaseShares
 );
 

@@ -12,7 +12,7 @@ export interface OTPRequest extends Request {
 export const requireOTP = (purpose: 'withdrawal' | 'transfer' | 'investment' | 'general') => {
   return async (req: OTPRequest, res: Response, next: NextFunction) => {
     try {
-      const userId = req.userId;
+      const userId = req.user?.id;
 
       if (!userId) {
         return res.status(401).json({
@@ -52,13 +52,12 @@ export const requireOTP = (purpose: 'withdrawal' | 'transfer' | 'investment' | '
 export const requireOTPForAmount = (
   purpose: 'withdrawal' | 'transfer' | 'investment',
   amountField: string = 'amount',
-  threshold: number = 0
+  threshold: number = 50
 ) => {
   return async (req: OTPRequest, res: Response, next: NextFunction) => {
     try {
       const amount = req.body[amountField];
-      console.log(req.userId);
-      const userId = req.userId;
+      const userId = req.user?.id;
 
       if (!userId) {
         return res.status(401).json({

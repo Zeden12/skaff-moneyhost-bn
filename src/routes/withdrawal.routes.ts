@@ -15,12 +15,12 @@ router.post(
   protect,
   isUser,
   validateWithdrawal,
-  requireOTPForAmount('withdrawal', 'amount'),
+  requireOTPForAmount('withdrawal', 'amount', 50),
   WithdrawalController.createWithdrawal
 );
 
 // Agent approves the withdrawal (first step)
-router.post('/:id/approve-agent', isAgent, protect, WithdrawalController.approveWithdrawalByAgent);
+router.post('/:id/approve-agent', protect, isAgent, WithdrawalController.approveWithdrawalByAgent);
 
 // Admin approves the withdrawal (second step)
 router.post('/:id/approve-admin', protect, isAdmin, WithdrawalController.approveWithdrawalByAdmin);
@@ -38,7 +38,7 @@ router.post('/:id/reject', protect, WithdrawalController.rejectWithdrawal);
 router.get('/user', protect, WithdrawalController.getUserWithdrawals);
 
 // Get agent's withdrawals
-router.get('/agent', protect, WithdrawalController.getAgentWithdrawals);
+router.get('/agent', protect, isAgent, WithdrawalController.getAgentWithdrawals);
 
 // Get all agents for frontend dropdowns
 router.get('/agents', protect, WithdrawalController.getAllAgents);

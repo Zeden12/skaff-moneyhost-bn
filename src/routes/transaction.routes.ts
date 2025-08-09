@@ -19,7 +19,7 @@ router.post(
   protect,
   isUser,
   validateCreateTransaction,
-  requireOTPForAmount('transfer', 'amount'),
+  requireOTPForAmount('transfer', 'amount', 100),
   TransactionController.createTransaction
 );
 

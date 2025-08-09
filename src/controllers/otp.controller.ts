@@ -48,9 +48,9 @@ export class OTPController {
         await LogUtils.logAction(
           'OTP Generated',
           req.user?.email || '',
-          this.mapRoleForLogging(req.user?.role || 'user'),
+          OTPController.mapRoleForLogging(req.user?.role || 'user'),
           req.user?.email || '',
-          this.mapRoleForLogging(req.user?.role || 'user'),
+          OTPController.mapRoleForLogging(req.user?.role || 'user'),
           `${req.user?.firstName || ''} ${req.user?.lastName || ''}`,
           `OTP generated for ${purpose}`,
           { purpose, metadata }
@@ -106,9 +106,9 @@ export class OTPController {
         await LogUtils.logAction(
           'OTP Verified',
           req.user?.email || '',
-          this.mapRoleForLogging(req.user?.role || 'user'),
+          OTPController.mapRoleForLogging(req.user?.role || 'user'),
           req.user?.email || '',
-          this.mapRoleForLogging(req.user?.role || 'user'),
+          OTPController.mapRoleForLogging(req.user?.role || 'user'),
           `${req.user?.firstName || ''} ${req.user?.lastName || ''}`,
           `OTP verified for ${purpose}`,
           { purpose, otpId: result.otpData?._id }
@@ -126,9 +126,9 @@ export class OTPController {
         await LogUtils.logAction(
           'OTP Verification Failed',
           req.user?.email || '',
-          this.mapRoleForLogging(req.user?.role || 'user'),
+          OTPController.mapRoleForLogging(req.user?.role || 'user'),
           req.user?.email || '',
-          this.mapRoleForLogging(req.user?.role || 'user'),
+          OTPController.mapRoleForLogging(req.user?.role || 'user'),
           `${req.user?.firstName || ''} ${req.user?.lastName || ''}`,
           `OTP verification failed for ${purpose}: ${result.message}`,
           { purpose, reason: result.message }
@@ -170,9 +170,9 @@ export class OTPController {
         await LogUtils.logAction(
           'OTP Resent',
           req.user?.email || '',
-          this.mapRoleForLogging(req.user?.role || 'user'),
+          OTPController.mapRoleForLogging(req.user?.role || 'user'),
           req.user?.email || '',
-          this.mapRoleForLogging(req.user?.role || 'user'),
+          OTPController.mapRoleForLogging(req.user?.role || 'user'),
           `${req.user?.firstName || ''} ${req.user?.lastName || ''}`,
           `OTP resent for ${purpose}`,
           { purpose, metadata }
