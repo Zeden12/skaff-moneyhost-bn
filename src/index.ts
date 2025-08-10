@@ -1,4 +1,5 @@
 import express, { Express } from 'express';
+import { scheduleGlobalPeriodStatusUpdate } from './utils/scheduler.utils';
 import mongoose from 'mongoose';
 import cors from 'cors';
 import morgan from 'morgan';
@@ -20,6 +21,9 @@ mongoose
   .connect(config.mongoUri)
   .then(() => {
     console.log('Connected to MongoDB');
+
+    // Start scheduled tasks
+    scheduleGlobalPeriodStatusUpdate();
 
     // Start the server
     app.listen(config.port, () => {
