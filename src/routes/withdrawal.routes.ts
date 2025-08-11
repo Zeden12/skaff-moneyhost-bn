@@ -1,7 +1,7 @@
 import express from 'express';
 import WithdrawalController from '../controllers/withdrawal.controller';
 import { protect, isUser, isAdmin, isAgent } from '../middleware/auth.middleware';
-import { requireOTPForAmount } from '../middleware/otp.middleware';
+import { requireOTP } from '../middleware/otp.middleware';
 import {
   validateWithdrawal,
   validateAgentTransactionsQuery,
@@ -15,7 +15,7 @@ router.post(
   protect,
   isUser,
   validateWithdrawal,
-  requireOTPForAmount('withdrawal', 'amount', 50),
+  requireOTP('withdrawal'),
   WithdrawalController.createWithdrawal
 );
 

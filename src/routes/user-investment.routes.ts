@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { UserInvestmentController } from '../controllers/user-investment.controller';
 import { protect } from '../middleware/auth.middleware';
-import { requireOTPForAmount } from '../middleware/otp.middleware';
+import { requireOTP } from '../middleware/otp.middleware';
 import {
   validatePurchaseShares,
   validateGetUserInvestmentsQuery,
@@ -17,7 +17,7 @@ router.post(
   '/purchase',
   protect,
   validatePurchaseShares,
-  requireOTPForAmount('investment', 'investmentAmount', 200),
+  requireOTP('investment'),
   UserInvestmentController.purchaseShares
 );
 
