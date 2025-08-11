@@ -16,14 +16,14 @@ export class OTPService {
    */
   static async createAndSendOTP(
     userId: string,
-    purpose: 'withdrawal' | 'transfer' | 'investment' | 'general',
-    metadata?: {
-      amount?: number;
-      recipientId?: string;
-      companyId?: string;
-      withdrawalId?: string;
-      transactionId?: string;
-    }
+    purpose:
+      | 'withdrawal'
+      | 'transfer'
+      | 'investment'
+      | 'general'
+      | 'company-savings'
+      | 'company-payouts'
+      | 'vip-transfer'
   ): Promise<{ success: boolean; message: string; otpId?: string }> {
     try {
       // Get user details
@@ -62,8 +62,7 @@ export class OTPService {
       const emailContent = this.getEmailContent(
         otpCode,
         purpose,
-        `${user.firstName} ${user.lastName}`,
-        metadata
+        `${user.firstName} ${user.lastName}`
       );
 
       await emailService.sendEmail({ to: user.email, subject, html: emailContent });
@@ -84,7 +83,14 @@ export class OTPService {
   static async verifyOTP(
     userId: string,
     otpCode: string,
-    purpose: 'withdrawal' | 'transfer' | 'investment' | 'general'
+    purpose:
+      | 'withdrawal'
+      | 'transfer'
+      | 'investment'
+      | 'general'
+      | 'company-savings'
+      | 'company-payouts'
+      | 'vip-transfer'
   ): Promise<{ success: boolean; message: string; otpData?: IOTP }> {
     try {
       // Find the OTP record
@@ -134,7 +140,14 @@ export class OTPService {
    */
   static async isOTPRecentlyVerified(
     userId: string,
-    purpose: 'withdrawal' | 'transfer' | 'investment' | 'general',
+    purpose:
+      | 'withdrawal'
+      | 'transfer'
+      | 'investment'
+      | 'general'
+      | 'company-savings'
+      | 'company-payouts'
+      | 'vip-transfer',
     withinMinutes: number = 5
   ): Promise<boolean> {
     try {
@@ -185,6 +198,9 @@ export class OTPService {
       transfer: 'Money Transfer Verification Code',
       investment: 'Investment Verification Code',
       general: 'Verification Code',
+      'company-savings': 'Company Savings Verification Code',
+      'company-payouts': 'Company Payouts Verification Code',
+      'vip-transfer': 'VIP Transfer Verification Code',
     };
     return subjects[purpose as keyof typeof subjects] || 'Verification Code';
   }
@@ -192,12 +208,7 @@ export class OTPService {
   /**
    * Get email content based on purpose
    */
-  private static getEmailContent(
-    otp: string,
-    purpose: string,
-    userName: string,
-    metadata?: any
-  ): string {
+  private static getEmailContent(otp: string, purpose: string, userName: string): string {
     const baseContent = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
         <h2>Verification Required</h2>
@@ -209,8 +220,6 @@ export class OTPService {
         </div>
         
         <p>This code will expire in 10 minutes.</p>
-        
-        ${this.getMetadataContent(purpose, metadata)}
         
         <p>If you didn't request this, please ignore this email or contact support.</p>
         

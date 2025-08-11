@@ -9,7 +9,16 @@ export interface OTPRequest extends Request {
 /**
  * Middleware to require OTP verification for sensitive operations
  */
-export const requireOTP = (purpose: 'withdrawal' | 'transfer' | 'investment' | 'general') => {
+export const requireOTP = (
+  purpose:
+    | 'withdrawal'
+    | 'transfer'
+    | 'investment'
+    | 'general'
+    | 'company-savings'
+    | 'company-payouts'
+    | 'vip-transfer'
+) => {
   return async (req: OTPRequest, res: Response, next: NextFunction) => {
     try {
       const userId = req.user?.id;

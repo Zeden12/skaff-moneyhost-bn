@@ -20,13 +20,22 @@ router.post(
 );
 
 // Agent approves the withdrawal (first step)
-router.post('/:id/approve-agent', protect, isAgent, WithdrawalController.approveWithdrawalByAgent);
+router.post(
+  '/:id/approve-agent',
+  protect,
+  isAgent,
+  requireOTP('withdrawal'),
+  WithdrawalController.approveWithdrawalByAgent
+);
 
 // Admin approves the withdrawal (second step)
-router.post('/:id/approve-admin', protect, isAdmin, WithdrawalController.approveWithdrawalByAdmin);
-
-// Admin approves the withdrawal (second step)
-router.post('/:id/approve-admin', protect, WithdrawalController.approveWithdrawalByAdmin);
+router.post(
+  '/:id/approve-admin',
+  protect,
+  isAdmin,
+  requireOTP('withdrawal'),
+  WithdrawalController.approveWithdrawalByAdmin
+);
 
 // User confirms receipt (final step)
 router.post('/:id/confirm-receipt', protect, WithdrawalController.confirmWithdrawalReceipt);

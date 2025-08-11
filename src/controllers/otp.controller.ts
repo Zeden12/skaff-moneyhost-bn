@@ -21,7 +21,7 @@ export class OTPController {
    */
   static async generateOTP(req: Request, res: Response): Promise<void> {
     try {
-      const { purpose, metadata } = req.body;
+      const { purpose } = req.body;
       const userId = req.userId;
 
       if (!userId) {
@@ -33,7 +33,15 @@ export class OTPController {
       }
 
       // Validate purpose
-      const validPurposes = ['withdrawal', 'transfer', 'investment', 'general'];
+      const validPurposes = [
+        'withdrawal',
+        'transfer',
+        'investment',
+        'general',
+        'company-savings',
+        'company-payouts',
+        'vip-transfer',
+      ];
       if (!validPurposes.includes(purpose)) {
         res.status(400).json({
           success: false,
@@ -42,7 +50,7 @@ export class OTPController {
         return;
       }
 
-      const result = await OTPService.createAndSendOTP(userId, purpose, metadata);
+      const result = await OTPService.createAndSendOTP(userId, purpose);
 
       if (result.success) {
         await LogUtils.logAction(
@@ -52,8 +60,7 @@ export class OTPController {
           req.user?.email || '',
           OTPController.mapRoleForLogging(req.user?.role || 'user'),
           `${req.user?.firstName || ''} ${req.user?.lastName || ''}`,
-          `OTP generated for ${purpose}`,
-          { purpose, metadata }
+          `OTP generated for ${purpose}`
         );
 
         res.status(200).json({
@@ -153,7 +160,7 @@ export class OTPController {
    */
   static async resendOTP(req: Request, res: Response): Promise<void> {
     try {
-      const { purpose, metadata } = req.body;
+      const { purpose } = req.body;
       const userId = req.userId;
 
       if (!userId) {
@@ -164,7 +171,7 @@ export class OTPController {
         return;
       }
 
-      const result = await OTPService.createAndSendOTP(userId, purpose, metadata);
+      const result = await OTPService.createAndSendOTP(userId, purpose);
 
       if (result.success) {
         await LogUtils.logAction(
@@ -174,8 +181,7 @@ export class OTPController {
           req.user?.email || '',
           OTPController.mapRoleForLogging(req.user?.role || 'user'),
           `${req.user?.firstName || ''} ${req.user?.lastName || ''}`,
-          `OTP resent for ${purpose}`,
-          { purpose, metadata }
+          `OTP resent for ${purpose}`
         );
 
         res.status(200).json({

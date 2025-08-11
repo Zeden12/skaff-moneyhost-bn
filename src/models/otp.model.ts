@@ -4,7 +4,14 @@ export interface IOTP extends Document {
   userId: mongoose.Types.ObjectId;
   email: string;
   otp: string;
-  purpose: 'withdrawal' | 'transfer' | 'investment' | 'general';
+  purpose:
+    | 'withdrawal'
+    | 'transfer'
+    | 'investment'
+    | 'general'
+    | 'company-savings'
+    | 'company-payouts'
+    | 'vip-transfer';
   metadata?: {
     amount?: number;
     recipientId?: string;
@@ -36,7 +43,15 @@ const OTPSchema = new Schema<IOTP>(
     },
     purpose: {
       type: String,
-      enum: ['withdrawal', 'transfer', 'investment', 'general'],
+      enum: [
+        'withdrawal',
+        'transfer',
+        'investment',
+        'general',
+        'company-savings',
+        'company-payouts',
+        'vip-transfer',
+      ],
       required: true,
     },
     metadata: {

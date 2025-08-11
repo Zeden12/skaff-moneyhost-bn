@@ -1,6 +1,7 @@
 import express from 'express';
 import CompanySavingsController from '../controllers/company-savings.controller';
 import { protectCompany } from '../middleware/auth.middleware';
+import { requireOTP } from '../middleware/otp.middleware';
 import {
   validateCreateSavings,
   validateGetSavingsHistory,
@@ -12,7 +13,12 @@ const router = express.Router();
 router.use(protectCompany);
 
 // POST /api/company-savings/save - Company saves money
-router.post('/save', validateCreateSavings, CompanySavingsController.saveMoney);
+router.post(
+  '/save',
+  validateCreateSavings,
+  requireOTP('company-savings'),
+  CompanySavingsController.saveMoney
+);
 
 // GET /api/company-savings/balance - Get savings balance
 router.get('/balance', CompanySavingsController.getSavingsBalance);
