@@ -21,7 +21,7 @@ router.get('/active', GlobalInvestmentPeriodController.getActivePeriod);
 // GET /api/global-periods/stats - Get global investment statistics
 router.get('/stats', GlobalInvestmentPeriodController.getGlobalPeriodStats);
 
-// POST /api/global-periods - Create new global period (admin only)
+// POST /api/global-periods
 router.post(
   '/',
   isAdmin,
@@ -29,10 +29,10 @@ router.post(
   GlobalInvestmentPeriodController.createGlobalPeriod
 );
 
-// POST /api/global-periods/:periodId/activate - Activate global period (admin only)
+// POST /api/global-periods/:periodId/activate
 router.post('/:periodId/activate', isAdmin, GlobalInvestmentPeriodController.activateGlobalPeriod);
 
-// PUT /api/global-periods/:periodId - Update global period (admin only)
+// PUT /api/global-periods/:periodId
 router.put(
   '/:periodId',
   isAdmin,
@@ -40,10 +40,10 @@ router.put(
   GlobalInvestmentPeriodController.updateGlobalPeriod
 );
 
-// DELETE /api/global-periods/:periodId - Delete global period (admin only)
+// DELETE /api/global-periods/:periodId
 router.delete('/:periodId', isAdmin, GlobalInvestmentPeriodController.deleteGlobalPeriod);
 
-// POST /api/global-periods/update-statuses - Update statuses based on dates (admin only)
+// POST /api/global-periods/update-statuses
 router.post(
   '/update-statuses',
   isAdmin,

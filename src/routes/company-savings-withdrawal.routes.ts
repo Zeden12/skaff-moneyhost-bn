@@ -1,6 +1,7 @@
 import express from 'express';
 import CompanySavingsWithdrawalController from '../controllers/company-savings-withdrawal.controller';
 import { protectCompany } from '../middleware/auth.middleware';
+import { requireOTP } from '../middleware/otp.middleware';
 import {
   validateCreateSavings,
   validateGetSavingsHistory,
@@ -13,6 +14,7 @@ router.post(
   '/',
   protectCompany,
   validateCreateSavings,
+  requireOTP('company-savings'),
   CompanySavingsWithdrawalController.withdrawFromSavings
 );
 router.get(

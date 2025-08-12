@@ -3,7 +3,7 @@ import { validationMiddleware } from '../utils/validation.utils';
 
 // VIP request creation schema
 export const createVIPRequestSchema = z.object({
-  toUserId: z.string().min(1, 'Recipient user ID is required'),
+  receiverProfileShareId: z.string().min(1, 'Recipient profile share ID is required'),
   amount: z.number().positive('Amount must be greater than 0'),
   note: z.string().max(500, 'Note cannot exceed 500 characters').optional(),
 });

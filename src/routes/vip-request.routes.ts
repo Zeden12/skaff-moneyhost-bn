@@ -1,6 +1,7 @@
 import express from 'express';
 import VIPRequestController from '../controllers/vip-request.controller';
 import { protect, isAdmin, isUser } from '../middleware/auth.middleware';
+import { requireOTP } from '../middleware/otp.middleware';
 import {
   validateCreateVIPRequest,
   validateApproveVIPRequest,
@@ -11,7 +12,14 @@ import {
 const router = express.Router();
 
 // User routes - require user authentication
-router.post('/', protect, isUser, validateCreateVIPRequest, VIPRequestController.createVIPRequest);
+router.post(
+  '/',
+  protect,
+  isUser,
+  validateCreateVIPRequest,
+  requireOTP('vip-transfer'),
+  VIPRequestController.createVIPRequest
+);
 
 router.get('/my-requests', protect, isUser, VIPRequestController.getUserVIPRequests);
 
@@ -29,6 +37,7 @@ router.post(
   protect,
   isAdmin,
   validateApproveVIPRequest,
+  requireOTP('vip-transfer'),
   VIPRequestController.approveVIPRequest
 );
 
@@ -37,6 +46,7 @@ router.post(
   protect,
   isAdmin,
   validateRejectVIPRequest,
+  requireOTP('vip-transfer'),
   VIPRequestController.rejectVIPRequest
 );
 

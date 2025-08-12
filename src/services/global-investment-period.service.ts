@@ -190,15 +190,6 @@ export class GlobalInvestmentPeriodService {
       },
       { status: 'closed', isActive: false }
     );
-
-    // Update closed periods to matured (3 months waiting period ended)
-    await GlobalInvestmentPeriod.updateMany(
-      {
-        status: 'closed',
-        maturityDate: { $lte: now },
-      },
-      { status: 'matured' }
-    );
   }
 
   /**
