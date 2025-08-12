@@ -5,12 +5,15 @@ import mongoose from 'mongoose';
 import { ForbiddenError } from '../errors/forbidden.error';
 import { ValidationError } from '../errors/validation.error';
 import { NotFoundError } from '../errors/notfound.error';
+import config from '../config/env.config';
+import { VIPRequiredError } from '../errors/vip-required.error';
 
 interface CreateTransactionInput {
   senderUserId: string;
   receiverProfileShareId: string;
   amount: number;
   description?: string;
+  isVip?: boolean;
 }
 
 interface TransactionFilters {
@@ -36,10 +39,18 @@ export default class TransactionService {
     receiverProfileShareId,
     amount,
     description,
+    isVip = false,
   }: CreateTransactionInput): Promise<ITransaction> {
     // Validation
     if (!senderUserId || !receiverProfileShareId || !amount || amount <= 0) {
       throw new ValidationError('Invalid transaction data');
+    }
+
+    // Check transfer limit for regular transactions (not VIP)
+    if (!isVip && amount > config.maxTransfer) {
+      throw new VIPRequiredError(
+        `Amount exceeds maximum allowed (${config.maxTransfer}). Please use VIP room for large transfers.`
+      );
     }
 
     // Find receiver by profile share ID

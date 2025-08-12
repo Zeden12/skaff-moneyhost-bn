@@ -3,6 +3,7 @@ import TransactionService from '../services/transaction.service';
 import { ForbiddenError } from '../errors/forbidden.error';
 import { ValidationError } from '../errors/validation.error';
 import { NotFoundError } from '../errors/notfound.error';
+import { VIPRequiredError } from '../errors/vip-required.error';
 
 export default class TransactionController {
   /**
@@ -15,13 +16,14 @@ export default class TransactionController {
         return res.status(401).json({ error: 'User not authenticated' });
       }
 
-      const { receiverProfileShareId, amount, description } = req.body;
+      const { receiverProfileShareId, amount, description, isVip = false } = req.body;
 
       const transaction = await TransactionService.createTransaction({
         senderUserId,
         receiverProfileShareId,
         amount,
         description,
+        isVip,
       });
 
       return res.status(201).json({
@@ -32,6 +34,13 @@ export default class TransactionController {
     } catch (error) {
       console.error('Error creating transaction:', error);
 
+      if (error instanceof VIPRequiredError) {
+        return res.status(202).json({
+          success: false,
+          code: 'VIP_REQUIRED',
+          error: error.message,
+        });
+      }
       if (error instanceof ValidationError) {
         return res.status(400).json({ error: error.message });
       }

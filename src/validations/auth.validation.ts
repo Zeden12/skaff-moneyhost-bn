@@ -55,9 +55,18 @@ export const agentRegistrationSchema = z.object({
 
 export type AgentRegistrationInput = z.infer<typeof agentRegistrationSchema>;
 
+// Company login validation schema
+export const companyLoginSchema = z.object({
+  email: z.string().email({ message: 'Invalid email address' }),
+  password: z.string().min(1, { message: 'Password is required' }),
+});
+
+export type CompanyLoginInput = z.infer<typeof companyLoginSchema>;
+
 // Use the factory function to create validation middlewares
 export const validateUserRegistration = validationMiddleware(userRegistrationSchema);
 export const validateUserLogin = validationMiddleware(userLoginSchema);
 export const validateForgotPassword = validationMiddleware(forgotPasswordSchema);
 export const validateUpdatePassword = validationMiddleware(updatePasswordSchema);
 export const validateAgentRegistration = validationMiddleware(agentRegistrationSchema);
+export const validateCompanyLogin = validationMiddleware(companyLoginSchema);

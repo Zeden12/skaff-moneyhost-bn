@@ -6,8 +6,9 @@ import {
   validateForgotPassword,
   validateUpdatePassword,
   validateAgentRegistration,
+  validateCompanyLogin,
 } from '../validations/auth.validation';
-import { protect } from '../middleware/auth.middleware';
+import { protect, protectCompany } from '../middleware/auth.middleware';
 
 const router = Router();
 
@@ -16,6 +17,11 @@ router.post('/register', validateUserRegistration, AuthController.registerUser);
 router.post('/register-agent', validateAgentRegistration, AuthController.registerAgent);
 router.post('/login', validateUserLogin, AuthController.loginUser);
 router.post('/logout', AuthController.logoutUser);
+
+// Company authentication routes
+router.post('/company/login', validateCompanyLogin, AuthController.loginCompany);
+router.post('/company/logout', AuthController.logoutCompany);
+router.get('/company/me', protectCompany, AuthController.getCurrentCompany);
 
 // Current user route
 router.get('/me', protect, AuthController.getCurrentUser);

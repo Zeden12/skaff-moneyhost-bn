@@ -8,6 +8,7 @@ export const createTransactionSchema = z.object({
     .positive('Amount must be greater than 0')
     .max(1000000, 'Amount cannot exceed 1,000,000'),
   description: z.string().max(500, 'Description cannot exceed 500 characters').optional(),
+  isVip: z.boolean().optional().default(false),
 });
 
 export const transactionHistoryQuerySchema = z.object({
