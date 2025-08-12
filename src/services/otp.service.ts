@@ -56,6 +56,13 @@ export class OTPService {
 
       // Generate new OTP
       const otpCode = this.generateOTP();
+      // Save OTP record to DB
+      await OTP.create({
+        userId,
+        email: user.email,
+        otp: otpCode,
+        purpose,
+      });
 
       // Send OTP via email
       const subject = this.getEmailSubject(purpose);
