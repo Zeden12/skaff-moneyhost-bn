@@ -19,16 +19,7 @@ router.post(
   WithdrawalController.createWithdrawal
 );
 
-// Agent approves the withdrawal (first step)
-router.post(
-  '/:id/approve-agent',
-  protect,
-  isAgent,
-  requireOTP('withdrawal'),
-  WithdrawalController.approveWithdrawalByAgent
-);
-
-// Admin approves the withdrawal (second step)
+// Admin approves the withdrawal (first step)
 router.post(
   '/:id/approve-admin',
   protect,
@@ -37,10 +28,16 @@ router.post(
   WithdrawalController.approveWithdrawalByAdmin
 );
 
-// User confirms receipt (final step)
-router.post('/:id/confirm-receipt', protect, WithdrawalController.confirmWithdrawalReceipt);
+// Agent approves the withdrawal (second step - completes the withdrawal)
+router.post(
+  '/:id/approve-agent',
+  protect,
+  isAgent,
+  requireOTP('withdrawal'),
+  WithdrawalController.approveWithdrawalByAgent
+);
 
-// Reject withdrawal (can be done by either agent or user)
+// Reject withdrawal (can be done by either admin or agent)
 router.post('/:id/reject', protect, WithdrawalController.rejectWithdrawal);
 
 // Get user's withdrawals
