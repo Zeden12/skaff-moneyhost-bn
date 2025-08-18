@@ -1,0 +1,591 @@
+{
+  "info": {
+    "name": "SKAFFMH Investment System - New Features",
+    "description": "Share price management, share selling, and interest payout system endpoints",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_postman_id": "12345678-1234-1234-1234-123456789012",
+    "updatedAt": "2025-08-18T00:00:00.000Z"
+  },
+  "item": [
+    {
+      "name": "Share Price Management",
+      "item": [
+        {
+          "name": "Update Company Share Price",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "description": "Admin JWT token"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 15.50,\n  \"reason\": \"Market analysis shows strong performance\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/share-prices/company/{{company_id}}/update",
+              "host": ["{{base_url}}"],
+              "path": ["share-prices", "company", "{{company_id}}", "update"]
+            },
+            "description": "Admin updates share price for a company. Automatically syncs to all active investment rounds."
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "PUT",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"price\": 15.50,\n  \"reason\": \"Market analysis shows strong performance\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/share-prices/company/{{company_id}}/update"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"status\": \"success\",\n  \"message\": \"Share price updated successfully\",\n  \"data\": {\n    \"company\": {\n      \"_id\": \"60f1b2a3c4d5e6f7a8b9c0d1\",\n      \"name\": \"Tech Corp\",\n      \"currentSharePrice\": 15.50\n    },\n    \"syncResult\": {\n      \"roundsUpdated\": 3,\n      \"affectedInvestments\": 127\n    }\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get Company Share Price",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/share-prices/company/{{company_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["share-prices", "company", "{{company_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Get All Company Share Prices",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/share-prices/all",
+              "host": ["{{base_url}}"],
+              "path": ["share-prices", "all"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Share Sales System",
+      "item": [
+        {
+          "name": "User - Create Share Sale Request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}",
+                "description": "User JWT token"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"investmentId\": \"{{investment_id}}\",\n  \"sharesToSell\": 50\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/share-sales/request",
+              "host": ["{{base_url}}"],
+              "path": ["share-sales", "request"]
+            },
+            "description": "User creates a request to sell shares from their investment"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"investmentId\": \"{{investment_id}}\",\n  \"sharesToSell\": 50\n}"
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"status\": \"success\",\n  \"message\": \"Share sale request created successfully\",\n  \"data\": {\n    \"saleRequest\": {\n      \"_id\": \"60f1b2a3c4d5e6f7a8b9c0d2\",\n      \"userId\": \"60f1b2a3c4d5e6f7a8b9c0d3\",\n      \"investmentId\": \"60f1b2a3c4d5e6f7a8b9c0d4\",\n      \"sharesToSell\": 50,\n      \"sharePrice\": 15.50,\n      \"totalAmount\": 775.00,\n      \"status\": \"pending\",\n      \"createdAt\": \"2025-08-18T10:00:00.000Z\"\n    }\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "User - Get My Share Sale Requests",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/share-sales/my-requests?page=1&limit=10",
+              "host": ["{{base_url}}"],
+              "path": ["share-sales", "my-requests"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin - Get Pending Share Sale Requests",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/share-sales/admin/pending?page=1&limit=10",
+              "host": ["{{base_url}}"],
+              "path": ["share-sales", "admin", "pending"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin - Approve Share Sale Request",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/share-sales/admin/{{sale_request_id}}/approve",
+              "host": ["{{base_url}}"],
+              "path": ["share-sales", "admin", "{{sale_request_id}}", "approve"]
+            },
+            "description": "Admin approves a share sale request. Triggers atomic transaction: money transfer + share reduction."
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"status\": \"success\",\n  \"message\": \"Share sale request approved successfully\",\n  \"data\": {\n    \"saleRequest\": {\n      \"_id\": \"60f1b2a3c4d5e6f7a8b9c0d2\",\n      \"status\": \"completed\",\n      \"adminApprovedBy\": \"60f1b2a3c4d5e6f7a8b9c0d5\",\n      \"adminApprovedAt\": \"2025-08-18T10:30:00.000Z\",\n      \"completedAt\": \"2025-08-18T10:30:00.000Z\"\n    },\n    \"transaction\": {\n      \"_id\": \"60f1b2a3c4d5e6f7a8b9c0d6\",\n      \"amount\": 775.00,\n      \"transactionType\": \"share_sale\",\n      \"status\": \"completed\"\n    }\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Admin - Reject Share Sale Request",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rejectionReason\": \"Insufficient company funds at this time\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/share-sales/admin/{{sale_request_id}}/reject",
+              "host": ["{{base_url}}"],
+              "path": ["share-sales", "admin", "{{sale_request_id}}", "reject"]
+            }
+          }
+        },
+        {
+          "name": "Admin - Get All Share Sale Requests",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/share-sales/admin/all?status=pending&page=1&limit=10",
+              "host": ["{{base_url}}"],
+              "path": ["share-sales", "admin", "all"],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "pending",
+                  "description": "pending, completed, rejected"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "userId",
+                  "value": "{{user_id}}",
+                  "disabled": true
+                },
+                {
+                  "key": "companyId",
+                  "value": "{{company_id}}",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Interest Payout System",
+      "item": [
+        {
+          "name": "Admin - Initialize Payment Schedule",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"frequency\": \"quarterly\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/interest-payouts/admin/initialize/{{investment_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["interest-payouts", "admin", "initialize", "{{investment_id}}"]
+            },
+            "description": "Set up payment schedule for an investment. Options: monthly, quarterly, semi-annually, annually"
+          }
+        },
+        {
+          "name": "Admin - Get Investments Due for Payment",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/interest-payouts/admin/due?companyId={{company_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["interest-payouts", "admin", "due"],
+              "query": [
+                {
+                  "key": "companyId",
+                  "value": "{{company_id}}",
+                  "disabled": true
+                },
+                {
+                  "key": "userId",
+                  "value": "{{user_id}}",
+                  "disabled": true
+                },
+                {
+                  "key": "overdueDays",
+                  "value": "7",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Get all investments that are due for interest payments"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"status\": \"success\",\n  \"data\": {\n    \"investments\": [\n      {\n        \"_id\": \"60f1b2a3c4d5e6f7a8b9c0d4\",\n        \"userId\": {\n          \"firstName\": \"John\",\n          \"lastName\": \"Doe\",\n          \"email\": \"john@example.com\"\n        },\n        \"companyId\": {\n          \"name\": \"Tech Corp\",\n          \"currentSharePrice\": 15.50\n        },\n        \"totalInvested\": 1000,\n        \"interestRate\": 12,\n        \"nextInterestPaymentDate\": \"2025-08-15T00:00:00.000Z\"\n      }\n    ],\n    \"totalDue\": 750.00,\n    \"summary\": {\n      \"overdue\": 2,\n      \"dueToday\": 3,\n      \"total\": 5\n    }\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Admin - Process Single Interest Payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"forceProcess\": false\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/interest-payouts/admin/process/{{investment_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["interest-payouts", "admin", "process", "{{investment_id}}"]
+            },
+            "description": "Process interest payment for a single investment. Set forceProcess: true to override due date checks."
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"status\": \"success\",\n  \"message\": \"Interest payment processed successfully\",\n  \"data\": {\n    \"investment\": {\n      \"_id\": \"60f1b2a3c4d5e6f7a8b9c0d4\",\n      \"lastInterestPaymentDate\": \"2025-08-18T10:00:00.000Z\",\n      \"nextInterestPaymentDate\": \"2025-11-18T10:00:00.000Z\",\n      \"totalInterestPaid\": 120.00,\n      \"interestPaymentCount\": 4\n    },\n    \"interestPayment\": {\n      \"_id\": \"60f1b2a3c4d5e6f7a8b9c0d7\",\n      \"interestAmount\": 30.00,\n      \"periodStartDate\": \"2025-05-18T10:00:00.000Z\",\n      \"periodEndDate\": \"2025-08-18T10:00:00.000Z\",\n      \"status\": \"processed\"\n    },\n    \"transaction\": {\n      \"_id\": \"60f1b2a3c4d5e6f7a8b9c0d8\",\n      \"amount\": 30.00,\n      \"transactionType\": \"interest_payment\"\n    }\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Admin - Bulk Process Interest Payments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"companyId\": \"{{company_id}}\",\n  \"dryRun\": false\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/interest-payouts/admin/bulk-process",
+              "host": ["{{base_url}}"],
+              "path": ["interest-payouts", "admin", "bulk-process"]
+            },
+            "description": "Process interest payments for multiple investments. Set dryRun: true to preview without processing."
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"status\": \"success\",\n  \"message\": \"Processed 15 payments, 0 failed\",\n  \"data\": {\n    \"processed\": 15,\n    \"failed\": 0,\n    \"totalAmount\": 450.00,\n    \"results\": [\n      {\n        \"investmentId\": \"60f1b2a3c4d5e6f7a8b9c0d4\",\n        \"success\": true,\n        \"amount\": 30.00\n      }\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Admin - Calculate Interest Preview",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"principalAmount\": 1000,\n  \"annualRate\": 12,\n  \"frequency\": \"quarterly\",\n  \"daysInPeriod\": 90\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/interest-payouts/admin/calculate-preview",
+              "host": ["{{base_url}}"],
+              "path": ["interest-payouts", "admin", "calculate-preview"]
+            },
+            "description": "Preview interest calculation without processing payment"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"status\": \"success\",\n  \"message\": \"Interest calculation preview\",\n  \"data\": {\n    \"principalAmount\": 1000,\n    \"annualRate\": 12,\n    \"frequency\": \"quarterly\",\n    \"daysInPeriod\": 90,\n    \"interestAmount\": 30.00,\n    \"effectiveRate\": 0.03,\n    \"formula\": \"1000 × 3.00% = 30.00\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Admin - Payment Dashboard",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/interest-payouts/admin/dashboard?companyId={{company_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["interest-payouts", "admin", "dashboard"],
+              "query": [
+                {
+                  "key": "companyId",
+                  "value": "{{company_id}}",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Get dashboard stats for interest payments"
+          }
+        },
+        {
+          "name": "Get Interest Payment History",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}",
+                "description": "User or Admin token"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/interest-payouts/history/{{investment_id}}?page=1&limit=10",
+              "host": ["{{base_url}}"],
+              "path": ["interest-payouts", "history", "{{investment_id}}"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Get payment history for specific investment. Available to both users and admins."
+          }
+        },
+        {
+          "name": "User - Get My Interest History",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/interest-payouts/my-history?page=1&limit=10",
+              "host": ["{{base_url}}"],
+              "path": ["interest-payouts", "my-history"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Get user's interest payment history across all investments"
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:3000/api",
+      "description": "Base API URL"
+    },
+    {
+      "key": "admin_token",
+      "value": "",
+      "description": "JWT token for admin user"
+    },
+    {
+      "key": "user_token",
+      "value": "",
+      "description": "JWT token for regular user"
+    },
+    {
+      "key": "company_id",
+      "value": "",
+      "description": "Company ObjectId"
+    },
+    {
+      "key": "investment_id",
+      "value": "",
+      "description": "Investment ObjectId"
+    },
+    {
+      "key": "sale_request_id",
+      "value": "",
+      "description": "Share sale request ObjectId"
+    },
+    {
+      "key": "user_id",
+      "value": "",
+      "description": "User ObjectId"
+    }
+  ]
+}
