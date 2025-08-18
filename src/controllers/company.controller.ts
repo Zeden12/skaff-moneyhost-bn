@@ -70,4 +70,38 @@ export default class CompanyController {
       });
     }
   }
+
+  public static async getAllCompanies(req: Request, res: Response): Promise<void> {
+    try {
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 10;
+
+      const result = await CompanyService.getAllCompanies(page, limit);
+
+      res.status(200).json(result);
+    } catch (error: any) {
+      console.error('Error fetching companies:', error);
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch companies',
+      });
+    }
+  }
+
+  public static async getAllAvailableShares(req: Request, res: Response): Promise<void> {
+    try {
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 10;
+
+      const result = await CompanyService.getAllAvailableShares(page, limit);
+
+      res.status(200).json(result);
+    } catch (error: any) {
+      console.error('Error fetching available shares:', error);
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch available shares',
+      });
+    }
+  }
 }

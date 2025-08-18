@@ -180,4 +180,21 @@ export default class UserController {
       res.status(500).json({ success: false, error: 'Failed to fetch verified users' });
     }
   }
+
+  public static async getAllInvestors(req: Request, res: Response): Promise<void> {
+    try {
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 10;
+
+      const result = await UserService.getAllInvestors(page, limit);
+
+      res.status(200).json(result);
+    } catch (error: any) {
+      console.error('Error fetching investors:', error);
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch investors',
+      });
+    }
+  }
 }
