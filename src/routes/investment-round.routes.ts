@@ -38,6 +38,8 @@ router.put(
 
 router.delete('/:roundId', protect, isAdmin, InvestmentRoundController.deleteInvestmentRound);
 
+router.put('/:roundId/share-price', protect, isAdmin, InvestmentRoundController.updateSharePrice);
+
 router.get('/:roundId/stats', protect, isAdmin, InvestmentRoundController.getInvestmentRoundStats);
 
 router.post(

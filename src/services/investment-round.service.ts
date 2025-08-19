@@ -263,6 +263,42 @@ export class InvestmentRoundService {
   }
 
   /**
+   * Update share price for an investment round (Admin only)
+   */
+  static async updateSharePrice(
+    roundId: string,
+    newPrice: number,
+    options?: {
+      reason?: string;
+      updatedBy?: mongoose.Types.ObjectId;
+    }
+  ): Promise<IInvestmentRound> {
+    if (newPrice <= 0) {
+      throw new ValidationError('Share price must be greater than 0');
+    }
+
+    if (newPrice > 1000000) {
+      throw new ValidationError('Share price cannot exceed $1,000,000');
+    }
+
+    const round = await InvestmentRound.findById(roundId);
+
+    if (!round) {
+      throw new NotFoundError('Investment round not found');
+    }
+
+    // Update the share price
+    round.sharePrice = newPrice;
+
+    // Save the updated round
+    const updatedRound = await round.save();
+
+    console.log(options);
+
+    return updatedRound;
+  }
+
+  /**
    * Get company investment statistics
    */
   static async getCompanyInvestmentStats(companyId: string): Promise<{
