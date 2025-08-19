@@ -111,12 +111,106 @@ export class WalletService {
   }
 
   /**
-   * Process investment payout when investment matures
+   * Process interest-only payout for matured investment period
    */
-  static async processInvestmentPayout(investmentId: mongoose.Types.ObjectId): Promise<{
+  static async processInterestPayout(investmentId: mongoose.Types.ObjectId): Promise<{
     userWallet: IWallet;
     companyWallet: IWallet;
     payoutTransaction: any;
+    investment: IUserInvestment;
+    interestPaid: number;
+  }> {
+    const session = await mongoose.startSession();
+
+    try {
+      return await session.withTransaction(async () => {
+        // Get investment details
+        const investment = await UserInvestment.findById(investmentId)
+          .populate('companyId')
+          .session(session);
+
+        if (!investment) {
+          throw new NotFoundError('Investment not found');
+        }
+
+        if (investment.status !== 'active') {
+          throw new ValidationError('Investment is not active');
+        }
+
+        // Check if investment period has matured for interest payout
+        if (new Date() < investment.nextMaturityDate) {
+          throw new ValidationError('Investment period has not yet matured for interest payout');
+        }
+
+        // Calculate interest amount for this period
+        const durationInMonths = investment.investmentDuration;
+        const monthlyRate = investment.interestRate / 100 / 12;
+        const interestAmount = investment.totalInvested * monthlyRate * durationInMonths;
+
+        // Get wallets
+        const userWallet = await this.getOrCreateWallet('user', investment.userId);
+        const companyWallet = await this.getOrCreateWallet('company', investment.companyId._id);
+
+        // Check if company has sufficient balance for interest payout
+        if (companyWallet.balance < interestAmount) {
+          throw new ValidationError(
+            `Company has insufficient funds for interest payout. Available: $${companyWallet.balance}, Required: $${interestAmount}`
+          );
+        }
+
+        // Transfer interest from company to user
+        companyWallet.balance -= interestAmount;
+        await companyWallet.save({ session });
+
+        userWallet.balance += interestAmount;
+        await userWallet.save({ session });
+
+        // Create interest payout transaction record
+        const payoutTransaction = new Transaction({
+          senderUserId: investment.companyId._id, // Company as sender
+          receiverUserId: investment.userId,
+          amount: interestAmount,
+          description: `Interest payout - ${investment.investmentDuration} months period`,
+          status: 'completed',
+          transactionType: 'interest_payout',
+          transactionReference: this.generateTransactionReference(),
+          completedAt: new Date(),
+          relatedInvestmentId: investment._id,
+        });
+
+        await payoutTransaction.save({ session });
+
+        // Record the interest payout in investment history
+        const periodStart = investment.lastPayoutDate || investment.investmentDate;
+        const periodEnd = investment.nextMaturityDate;
+
+        await investment.recordInterestPayout(
+          interestAmount,
+          periodStart,
+          periodEnd,
+          payoutTransaction._id
+        );
+
+        return {
+          userWallet,
+          companyWallet,
+          payoutTransaction,
+          investment,
+          interestPaid: interestAmount,
+        };
+      });
+    } finally {
+      await session.endSession();
+    }
+  }
+
+  /**
+   * Process capital withdrawal (principal return) when requested
+   */
+  static async processCapitalWithdrawal(investmentId: mongoose.Types.ObjectId): Promise<{
+    userWallet: IWallet;
+    companyWallet: IWallet;
+    withdrawalTransaction: any;
     investment: IUserInvestment;
   }> {
     const session = await mongoose.startSession();
@@ -136,53 +230,50 @@ export class WalletService {
           throw new ValidationError('Investment is not active');
         }
 
-        // Check if investment has matured
-        if (new Date() < investment.maturityDate) {
-          throw new ValidationError('Investment has not yet matured');
+        if (investment.capitalWithdrawalStatus !== 'approved') {
+          throw new ValidationError('Capital withdrawal has not been approved');
         }
 
         // Get wallets
         const userWallet = await this.getOrCreateWallet('user', investment.userId);
         const companyWallet = await this.getOrCreateWallet('company', investment.companyId._id);
 
-        // Check if company has sufficient balance for payout
-        if (companyWallet.balance < investment.expectedReturn) {
+        // Check if company has sufficient balance for capital withdrawal
+        if (companyWallet.balance < investment.totalInvested) {
           throw new ValidationError(
-            `Company has insufficient funds for payout. Available: $${companyWallet.balance}, Required: $${investment.expectedReturn}`
+            `Company has insufficient funds for capital withdrawal. Available: $${companyWallet.balance}, Required: $${investment.totalInvested}`
           );
         }
 
-        // Transfer payout from company to user
-        companyWallet.balance -= investment.expectedReturn;
+        // Transfer principal from company to user
+        companyWallet.balance -= investment.totalInvested;
         await companyWallet.save({ session });
 
-        userWallet.balance += investment.expectedReturn;
+        userWallet.balance += investment.totalInvested;
         await userWallet.save({ session });
 
-        // Update investment status
-        investment.status = 'paid_out';
-        investment.paidOutAt = new Date();
-        await investment.save({ session });
-
-        // Create payout transaction record
-        const payoutTransaction = new Transaction({
+        // Create capital withdrawal transaction record
+        const withdrawalTransaction = new Transaction({
           senderUserId: investment.companyId._id, // Company as sender
           receiverUserId: investment.userId,
-          amount: investment.expectedReturn,
-          description: `Investment payout - ${investment.investmentDuration} months matured`,
+          amount: investment.totalInvested,
+          description: `Capital withdrawal - Principal return`,
           status: 'completed',
-          transactionType: 'payout',
+          transactionType: 'capital_withdrawal',
           transactionReference: this.generateTransactionReference(),
           completedAt: new Date(),
           relatedInvestmentId: investment._id,
         });
 
-        await payoutTransaction.save({ session });
+        await withdrawalTransaction.save({ session });
+
+        // Complete the capital withdrawal process
+        await investment.completeCapitalWithdrawal();
 
         return {
           userWallet,
           companyWallet,
-          payoutTransaction,
+          withdrawalTransaction,
           investment,
         };
       });
@@ -192,7 +283,71 @@ export class WalletService {
   }
 
   /**
+   * Process investment payout when investment matures (LEGACY - REMOVED)
+   * @deprecated This method has been removed in favor of the new interest-only payout system
+   * Use processInterestPayout() for interest payments and processCapitalWithdrawal() for principal return
+   *
+   * The old system of paying principal + interest in one go has been replaced with:
+   * 1. Periodic interest payments via processInterestPayout()
+   * 2. Optional capital withdrawal via processCapitalWithdrawal()
+   */
+  static async processInvestmentPayout(investmentId: mongoose.Types.ObjectId): Promise<never> {
+    console.log(investmentId);
+    throw new ValidationError(
+      'Legacy processInvestmentPayout method is no longer supported. ' +
+        'Use processInterestPayout() for interest payments or processCapitalWithdrawal() for principal return.'
+    );
+  }
+
+  /**
+   * Find all investments ready for interest payout
+   */
+  static async findInvestmentsReadyForInterestPayout(): Promise<IUserInvestment[]> {
+    const now = new Date();
+
+    return await UserInvestment.find({
+      status: 'active',
+      nextMaturityDate: { $lte: now },
+    }).populate('companyId userId');
+  }
+
+  /**
+   * Process all matured investments for interest payouts (Admin controlled)
+   */
+  static async processAllMaturedInterestPayouts(): Promise<{
+    successfulPayouts: number;
+    failedPayouts: Array<{ investmentId: string; error: string }>;
+    totalInterestPaid: number;
+  }> {
+    const maturedInvestments = await this.findInvestmentsReadyForInterestPayout();
+    const results = {
+      successfulPayouts: 0,
+      failedPayouts: [] as Array<{ investmentId: string; error: string }>,
+      totalInterestPaid: 0,
+    };
+
+    for (const investment of maturedInvestments) {
+      try {
+        const result = await this.processInterestPayout(investment._id);
+        results.successfulPayouts++;
+        results.totalInterestPaid += result.interestPaid;
+      } catch (error) {
+        results.failedPayouts.push({
+          investmentId: investment._id.toString(),
+          error: error instanceof Error ? error.message : 'Unknown error',
+        });
+      }
+    }
+
+    return results;
+  }
+
+  /**
    * Process all matured investments for a specific company (Admin controlled)
+   */
+  /**
+   * Process all matured investments for a specific company (LEGACY - DEPRECATED)
+   * @deprecated Use processAllMaturedInterestPayouts() for new interest-only system
    */
   static async processCompanyMaturedInvestments(companyId: mongoose.Types.ObjectId): Promise<{
     processedCount: number;
@@ -200,43 +355,16 @@ export class WalletService {
     totalPaidOut: number;
     failures: Array<{ investmentId: string; error: string; userEmail?: string }>;
   }> {
-    // Find all matured investments for this company that haven't been paid out
-    const maturedInvestments = await UserInvestment.find({
-      companyId,
-      status: 'active',
-      maturityDate: { $lte: new Date() },
-    }).populate('userId', 'email firstName lastName');
-
-    let processedCount = 0;
-    let failedCount = 0;
-    let totalPaidOut = 0;
-    const failures: Array<{ investmentId: string; error: string; userEmail?: string }> = [];
-
-    for (const investment of maturedInvestments) {
-      try {
-        const result = await this.processInvestmentPayout(investment._id);
-        processedCount++;
-        totalPaidOut += result.investment.expectedReturn;
-      } catch (error) {
-        failedCount++;
-        failures.push({
-          investmentId: investment._id.toString(),
-          error: error instanceof Error ? error.message : 'Unknown error',
-          userEmail: (investment.userId as any)?.email || 'Unknown user',
-        });
-      }
-    }
-
-    return {
-      processedCount,
-      failedCount,
-      totalPaidOut,
-      failures,
-    };
+    console.log(companyId);
+    throw new ValidationError(
+      'Legacy processCompanyMaturedInvestments method is no longer supported. ' +
+        'Use processAllMaturedInterestPayouts() for interest payments.'
+    );
   }
 
   /**
-   * Get matured investments for a company (for admin review before payout)
+   * Get matured investments for a company (LEGACY - DEPRECATED)
+   * @deprecated Use getInvestmentsReadyForInterestPayout() for new system
    */
   static async getCompanyMaturedInvestments(companyId: mongoose.Types.ObjectId): Promise<{
     maturedInvestments: any[];
@@ -244,34 +372,16 @@ export class WalletService {
     companyBalance: number;
     canAffordPayouts: boolean;
   }> {
-    // Find all matured investments for this company
-    const maturedInvestments = await UserInvestment.find({
-      companyId,
-      status: 'active',
-      maturityDate: { $lte: new Date() },
-    })
-      .populate('userId', 'firstName lastName email')
-      .populate('investmentRoundId', 'title')
-      .sort({ maturityDate: 1 });
-
-    const totalPayoutAmount = maturedInvestments.reduce(
-      (sum, investment) => sum + investment.expectedReturn,
-      0
+    console.log(companyId);
+    throw new ValidationError(
+      'Legacy getCompanyMaturedInvestments method is no longer supported. ' +
+        'Use findInvestmentsReadyForInterestPayout() for interest-ready investments.'
     );
-
-    const companyWallet = await this.getOrCreateWallet('company', companyId);
-    const canAffordPayouts = companyWallet.balance >= totalPayoutAmount;
-
-    return {
-      maturedInvestments,
-      totalPayoutAmount,
-      companyBalance: companyWallet.balance,
-      canAffordPayouts,
-    };
   }
 
   /**
-   * Process payouts for all matured investments (Global - for backward compatibility)
+   * Process payouts for all matured investments (Global - LEGACY DEPRECATED)
+   * @deprecated Use processAllMaturedInterestPayouts() for new interest-only system
    */
   static async processMaturedInvestments(): Promise<{
     processedCount: number;
@@ -279,37 +389,10 @@ export class WalletService {
     totalPaidOut: number;
     failures: Array<{ investmentId: string; error: string }>;
   }> {
-    // Find all matured investments that haven't been paid out
-    const maturedInvestments = await UserInvestment.find({
-      status: 'active',
-      maturityDate: { $lte: new Date() },
-    });
-
-    let processedCount = 0;
-    let failedCount = 0;
-    let totalPaidOut = 0;
-    const failures: Array<{ investmentId: string; error: string }> = [];
-
-    for (const investment of maturedInvestments) {
-      try {
-        const result = await this.processInvestmentPayout(investment._id);
-        processedCount++;
-        totalPaidOut += result.investment.expectedReturn;
-      } catch (error) {
-        failedCount++;
-        failures.push({
-          investmentId: investment._id.toString(),
-          error: error instanceof Error ? error.message : 'Unknown error',
-        });
-      }
-    }
-
-    return {
-      processedCount,
-      failedCount,
-      totalPaidOut,
-      failures,
-    };
+    throw new ValidationError(
+      'Legacy processMaturedInvestments method is no longer supported. ' +
+        'Use processAllMaturedInterestPayouts() for interest payments.'
+    );
   }
 
   /**
