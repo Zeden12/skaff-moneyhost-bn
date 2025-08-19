@@ -4,14 +4,12 @@ import CompanySavingsWithdrawal, {
 import CompanySavings from '../models/company-savings.model';
 import Company from '../models/company.model';
 import Wallet from '../models/wallet.model';
-import User from '../models/user.model';
 import mongoose from 'mongoose';
 import { ValidationError } from '../errors/validation.error';
 import { NotFoundError } from '../errors/notfound.error';
 
 interface CreateWithdrawalRequestInput {
   companyId: string;
-  agentUserId: string;
   amount: number;
   description?: string;
 }
@@ -33,24 +31,17 @@ export default class CompanySavingsWithdrawalService {
    */
   public static async createWithdrawalRequest({
     companyId,
-    agentUserId,
     amount,
     description,
   }: CreateWithdrawalRequestInput): Promise<ICompanySavingsWithdrawal> {
-    if (!companyId || !agentUserId || !amount || amount <= 0) {
-      throw new ValidationError('Valid companyId, agentUserId, and positive amount are required');
+    if (!companyId || !amount || amount <= 0) {
+      throw new ValidationError('Valid companyId and positive amount are required');
     }
 
     // Verify company exists
     const company = await Company.findById(companyId);
     if (!company) {
       throw new NotFoundError('Company not found');
-    }
-
-    // Verify agent exists and has agent role
-    const agent = await User.findById(agentUserId);
-    if (!agent || agent.role !== 'agent') {
-      throw new NotFoundError('Agent not found or invalid role');
     }
 
     // Check if company has sufficient savings balance
@@ -63,7 +54,6 @@ export default class CompanySavingsWithdrawalService {
     // Create withdrawal request
     const withdrawalRequest = await CompanySavingsWithdrawal.create({
       companyId,
-      agentUserId,
       amount,
       description,
       status: 'pending',
@@ -88,12 +78,6 @@ export default class CompanySavingsWithdrawalService {
       throw new ValidationError(
         `Withdrawal cannot be approved at this stage (status: ${withdrawal.status})`
       );
-    }
-
-    // Verify admin exists
-    const admin = await User.findById(adminId);
-    if (!admin || admin.role !== 'admin') {
-      throw new NotFoundError('Admin not found or invalid role');
     }
 
     // Update withdrawal status
@@ -196,7 +180,6 @@ export default class CompanySavingsWithdrawalService {
    */
   public static async rejectWithdrawal({
     withdrawalId,
-    adminId,
     rejectionReason,
   }: RejectWithdrawalInput): Promise<ICompanySavingsWithdrawal> {
     const withdrawal = await CompanySavingsWithdrawal.findById(withdrawalId);
@@ -208,12 +191,6 @@ export default class CompanySavingsWithdrawalService {
       throw new ValidationError(
         `Withdrawal cannot be rejected at this stage (status: ${withdrawal.status})`
       );
-    }
-
-    // Verify admin exists
-    const admin = await User.findById(adminId);
-    if (!admin || admin.role !== 'admin') {
-      throw new NotFoundError('Admin not found or invalid role');
     }
 
     // Update withdrawal status
