@@ -21,7 +21,7 @@ export const requireOTP = (
 ) => {
   return async (req: OTPRequest, res: Response, next: NextFunction) => {
     try {
-      const userId = req.user?.id;
+      const userId = req.userId;
 
       if (!userId) {
         return res.status(401).json({
