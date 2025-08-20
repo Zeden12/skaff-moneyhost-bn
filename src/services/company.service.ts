@@ -1,6 +1,11 @@
 import bcrypt from 'bcryptjs';
 import Company from '../models/company.model';
+import User from '../models/user.model';
 import Wallet from '../models/wallet.model';
+import UserInvestment from '../models/user-investment.model';
+import Transaction from '../models/transaction.model';
+import InvestmentRound from '../models/investment-round.model';
+import GlobalInvestmentPeriod from '../models/global-investment-period.model';
 import { Types } from 'mongoose';
 
 export default class CompanyService {
@@ -52,6 +57,236 @@ export default class CompanyService {
 
       return companyWithoutPassword;
     } catch (error) {
+      throw error;
+    }
+  }
+
+  /**
+   * Get company dashboard data including wallet balance, shares stats, and investor count
+   */
+  public static async getCompanyDashboard(companyId: Types.ObjectId) {
+    try {
+      // Get company with wallet
+      const company = await Company.findById(companyId).populate('wallet');
+      if (!company) {
+        throw new Error('Company not found');
+      }
+
+      // Get the active global investment period
+      const activeGlobalPeriod = await GlobalInvestmentPeriod.findOne({ 
+        isActive: true,
+        status: 'active'
+      });
+
+      if (!activeGlobalPeriod) {
+        // If no active period, return basic data with zeros
+        const wallet = company.wallet as any;
+        const walletBalance = wallet?.balance || 0;
+        
+        return {
+          walletBalance,
+          sharesSold: 0,
+          sharesRemaining: 0,
+          totalShares: 0,
+          totalInvestors: 0,
+          savingsBalance: company.savingsBalance || 0,
+          companyInfo: {
+            name: company.name,
+            type: company.type,
+            location: company.location,
+            email: company.email
+          }
+        };
+      }
+
+      // Get the most recent/active investment round for this company in the active global period
+      const recentInvestmentRound = await InvestmentRound.findOne({
+        companyId,
+        globalPeriodId: activeGlobalPeriod._id,
+        status: { $in: ['active', 'closed'] }
+      }).sort({ createdAt: -1 });
+
+      let totalShares = 0;
+      let sharesSold = 0;
+      let sharesRemaining = 0;
+
+      if (recentInvestmentRound) {
+        totalShares = recentInvestmentRound.totalShares;
+        sharesSold = recentInvestmentRound.soldShares;
+        sharesRemaining = recentInvestmentRound.availableShares;
+      }
+
+      // Get total investors (unique users who invested in this company during the active global period)
+      const totalInvestors = await UserInvestment.distinct('userId', {
+        companyId,
+        globalPeriodId: activeGlobalPeriod._id,
+        status: 'active'
+      });
+      const uniqueInvestorsCount = totalInvestors.length;
+
+      // Get wallet balance
+      const wallet = company.wallet as any;
+      const walletBalance = wallet?.balance || 0;
+
+      return {
+        walletBalance,
+        sharesSold,
+        sharesRemaining,
+        totalShares,
+        totalInvestors: uniqueInvestorsCount,
+        savingsBalance: company.savingsBalance || 0,
+        companyInfo: {
+          name: company.name,
+          type: company.type,
+          location: company.location,
+          email: company.email
+        },
+        activeGlobalPeriod: {
+          id: activeGlobalPeriod._id,
+          title: activeGlobalPeriod.title,
+          status: activeGlobalPeriod.status
+        },
+        currentInvestmentRound: recentInvestmentRound ? {
+          id: recentInvestmentRound._id,
+          title: recentInvestmentRound.title,
+          status: recentInvestmentRound.status,
+          sharePrice: recentInvestmentRound.sharePrice
+        } : null
+      };
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  /**
+   * Get upcoming interest payouts for company investors
+   */
+  public static async getCompanyUpcomingPayouts(companyId: Types.ObjectId, limit: number = 5) {
+    try {
+      // Find all active user investments for this company that are due for interest payout
+      const upcomingPayouts = await UserInvestment.find({
+        companyId,
+        status: 'active',
+        nextMaturityDate: { $gte: new Date() }
+      })
+      .populate('userId', 'firstName lastName email')
+      .populate('investmentRoundId', 'title sharePrice')
+      .populate('globalPeriodId', 'title')
+      .sort({ nextMaturityDate: 1 })
+      .limit(limit)
+      .select('userId nextMaturityDate nextInterestAmount totalInvested interestRate investmentDuration sharesOwned investmentDate lastPayoutDate');
+
+      const formattedPayouts = upcomingPayouts.map(investment => {
+        // Calculate days until payout
+        const daysUntilPayout = Math.ceil(
+          (investment.nextMaturityDate.getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24)
+        );
+
+        // Calculate interest amount manually
+        const durationInMonths = investment.investmentDuration;
+        const monthlyRate = investment.interestRate / 100 / 12;
+        const interestAmount = investment.totalInvested * monthlyRate * durationInMonths;
+
+        return {
+          investmentId: investment._id,
+          investor: {
+            name: `${(investment.userId as any).firstName} ${(investment.userId as any).lastName}`,
+            email: (investment.userId as any).email,
+            userId: investment.userId
+          },
+          nextPayoutDate: investment.nextMaturityDate,
+          interestAmount: Math.round(interestAmount * 100) / 100, // Round to 2 decimal places
+          principalAmount: investment.totalInvested,
+          sharesOwned: investment.sharesOwned,
+          interestRate: investment.interestRate,
+          investmentDuration: investment.investmentDuration,
+          daysUntilPayout,
+          investmentDate: investment.investmentDate,
+          lastPayoutDate: investment.lastPayoutDate,
+          roundInfo: {
+            title: (investment.investmentRoundId as any)?.title || 'N/A',
+            sharePrice: (investment.investmentRoundId as any)?.sharePrice || 0
+          },
+          globalPeriod: {
+            title: (investment.globalPeriodId as any)?.title || 'N/A'
+          }
+        };
+      });
+
+      return formattedPayouts;
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  /**
+   * Get recent transactions for the company
+   */
+  public static async getCompanyRecentTransactions(companyId: Types.ObjectId, limit: number = 5) {
+    try {
+      // Get company wallet first
+      const company = await Company.findById(companyId).select('wallet');
+      if (!company) {
+        throw new Error('Company not found');
+      }
+
+      // Find transactions where company is sender or receiver
+      const transactions = await Transaction.find({
+        $or: [
+          { senderUserId: companyId },
+          { receiverUserId: companyId }
+        ]
+      })
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .select('senderUserId receiverUserId amount description status transactionType createdAt transactionReference');
+      
+      const formattedTransactions = [];
+      
+      for (const transaction of transactions) {
+        
+        // Check if company is sender or receiver
+        const isSender = transaction.senderUserId.toString() === companyId.toString();
+        
+        // Get the other party's ID (the one that's NOT the company)
+        const otherPartyId = isSender ? transaction.receiverUserId : transaction.senderUserId;
+        
+        let otherPartyName = 'Unknown';
+        let otherPartyEmail = '';
+        
+        // Try to find the other party as a user first
+        const user = await User.findById(otherPartyId).select('firstName lastName email').lean();
+        if (user) {
+          otherPartyName = `${user.firstName} ${user.lastName}`;
+          otherPartyEmail = user.email;
+        } else {
+          // Try to find as company
+          const companyOther = await Company.findById(otherPartyId).select('name email').lean();
+          if (companyOther) {
+            otherPartyName = companyOther.name;
+            otherPartyEmail = companyOther.email;
+          }
+        }
+        
+        formattedTransactions.push({
+          id: transaction._id,
+          amount: transaction.amount,
+          type: transaction.transactionType,
+          direction: isSender ? 'outgoing' : 'incoming',
+          otherParty: {
+            name: otherPartyName,
+            email: otherPartyEmail
+          },
+          description: transaction.description || '',
+          status: transaction.status,
+          date: transaction.createdAt,
+          reference: transaction.transactionReference
+        });
+      }
+
+      return formattedTransactions;
+    } catch (error) {
+      console.error('Error getting recent transactions:', error);
       throw error;
     }
   }
