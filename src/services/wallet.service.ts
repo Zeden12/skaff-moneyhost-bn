@@ -283,23 +283,6 @@ export class WalletService {
   }
 
   /**
-   * Process investment payout when investment matures (LEGACY - REMOVED)
-   * @deprecated This method has been removed in favor of the new interest-only payout system
-   * Use processInterestPayout() for interest payments and processCapitalWithdrawal() for principal return
-   *
-   * The old system of paying principal + interest in one go has been replaced with:
-   * 1. Periodic interest payments via processInterestPayout()
-   * 2. Optional capital withdrawal via processCapitalWithdrawal()
-   */
-  static async processInvestmentPayout(investmentId: mongoose.Types.ObjectId): Promise<never> {
-    console.log(investmentId);
-    throw new ValidationError(
-      'Legacy processInvestmentPayout method is no longer supported. ' +
-        'Use processInterestPayout() for interest payments or processCapitalWithdrawal() for principal return.'
-    );
-  }
-
-  /**
    * Find all investments ready for interest payout
    */
   static async findInvestmentsReadyForInterestPayout(): Promise<IUserInvestment[]> {
@@ -340,59 +323,6 @@ export class WalletService {
     }
 
     return results;
-  }
-
-  /**
-   * Process all matured investments for a specific company (Admin controlled)
-   */
-  /**
-   * Process all matured investments for a specific company (LEGACY - DEPRECATED)
-   * @deprecated Use processAllMaturedInterestPayouts() for new interest-only system
-   */
-  static async processCompanyMaturedInvestments(companyId: mongoose.Types.ObjectId): Promise<{
-    processedCount: number;
-    failedCount: number;
-    totalPaidOut: number;
-    failures: Array<{ investmentId: string; error: string; userEmail?: string }>;
-  }> {
-    console.log(companyId);
-    throw new ValidationError(
-      'Legacy processCompanyMaturedInvestments method is no longer supported. ' +
-        'Use processAllMaturedInterestPayouts() for interest payments.'
-    );
-  }
-
-  /**
-   * Get matured investments for a company (LEGACY - DEPRECATED)
-   * @deprecated Use getInvestmentsReadyForInterestPayout() for new system
-   */
-  static async getCompanyMaturedInvestments(companyId: mongoose.Types.ObjectId): Promise<{
-    maturedInvestments: any[];
-    totalPayoutAmount: number;
-    companyBalance: number;
-    canAffordPayouts: boolean;
-  }> {
-    console.log(companyId);
-    throw new ValidationError(
-      'Legacy getCompanyMaturedInvestments method is no longer supported. ' +
-        'Use findInvestmentsReadyForInterestPayout() for interest-ready investments.'
-    );
-  }
-
-  /**
-   * Process payouts for all matured investments (Global - LEGACY DEPRECATED)
-   * @deprecated Use processAllMaturedInterestPayouts() for new interest-only system
-   */
-  static async processMaturedInvestments(): Promise<{
-    processedCount: number;
-    failedCount: number;
-    totalPaidOut: number;
-    failures: Array<{ investmentId: string; error: string }>;
-  }> {
-    throw new ValidationError(
-      'Legacy processMaturedInvestments method is no longer supported. ' +
-        'Use processAllMaturedInterestPayouts() for interest payments.'
-    );
   }
 
   /**

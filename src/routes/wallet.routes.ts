@@ -15,42 +15,49 @@ router.get('/my-transactions', WalletController.getWalletTransactions);
 // Admin routes for wallet management
 router.post(
   '/admin/add-funds/user',
+  protect,
   isAdmin,
   requireOTP('general'),
   WalletController.addFundsToUser
 );
 router.post(
   '/admin/add-funds/company',
+  protect,
   isAdmin,
   requireOTP('general'),
   WalletController.addFundsToCompany
 );
-router.post(
-  '/admin/process-payout/:investmentId',
-  isAdmin,
-  requireOTP('company-payouts'),
-  WalletController.processInvestmentPayout
-);
-router.post(
-  '/admin/process-matured',
-  isAdmin,
-  requireOTP('company-payouts'),
-  WalletController.processMaturedInvestments
-);
-router.post('/admin/lock-status', isAdmin, WalletController.setWalletLockStatus);
-router.get('/admin/company/:companyId', isAdmin, WalletController.getCompanyWalletInfo);
 
-// Company-specific payout management
-router.get(
-  '/admin/company/:companyId/matured',
-  isAdmin,
-  WalletController.getCompanyMaturedInvestments
-);
+// NEW: Interest-only payout system endpoints
 router.post(
-  '/admin/company/:companyId/process-payouts',
+  '/admin/process-interest-payout/:investmentId',
+  protect,
   isAdmin,
   requireOTP('company-payouts'),
-  WalletController.processCompanyPayouts
+  WalletController.processInterestPayout
 );
+router.post(
+  '/admin/process-capital-withdrawal/:investmentId',
+  protect,
+  isAdmin,
+  requireOTP('company-payouts'),
+  WalletController.processCapitalWithdrawal
+);
+router.post(
+  '/admin/process-all-interest-payouts',
+  protect,
+  isAdmin,
+  requireOTP('company-payouts'),
+  WalletController.processAllMaturedInterestPayouts
+);
+router.get(
+  '/admin/investments-ready-for-payout',
+  protect,
+  isAdmin,
+  WalletController.getInvestmentsReadyForPayout
+);
+
+router.post('/admin/lock-status', protect, isAdmin, WalletController.setWalletLockStatus);
+router.get('/admin/company/:companyId', protect, isAdmin, WalletController.getCompanyWalletInfo);
 
 export default router;
