@@ -45,7 +45,6 @@ export class GlobalInvestmentPeriodController {
         data: globalPeriod,
       });
     } catch (error) {
-      console.log(error);
       if (error instanceof ValidationError) {
         res.status(400).json({
           success: false,

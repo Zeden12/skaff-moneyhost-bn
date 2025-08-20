@@ -125,11 +125,6 @@ export default class WithdrawalService {
       userWallet.balance -= withdrawal.amount;
       await userWallet.save({ session });
 
-      // Update withdrawal status to completed (already set in approveWithdrawal)
-      // withdrawal.status = 'completed';
-      // withdrawal.completedAt = new Date();
-      // await withdrawal.save({ session });
-
       await session.commitTransaction();
     } catch (error) {
       await session.abortTransaction();

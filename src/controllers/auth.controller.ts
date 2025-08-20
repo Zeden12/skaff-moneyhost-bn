@@ -29,7 +29,6 @@ export default class AuthController {
       if (error instanceof Error && error.message === 'User with this email already exists') {
         res.status(409).json({ success: false, error: error.message });
       } else {
-        console.log(error);
         res.status(500).json({ success: false, error: 'Server Error' });
       }
     }
