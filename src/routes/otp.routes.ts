@@ -10,12 +10,12 @@ import {
 const router = express.Router();
 
 // Generate and send OTP
-router.post('/generate', protect, isUser, validateGenerateOTP, OTPController.generateOTP);
+router.post('/generate', protect, validateGenerateOTP, OTPController.generateOTP);
 
 // Verify OTP
-router.post('/verify', protect, isUser, validateVerifyOTP, OTPController.verifyOTP);
+router.post('/verify', protect, validateVerifyOTP, OTPController.verifyOTP);
 
 // Resend OTP
-router.post('/resend', protect, isUser, validateResendOTP, OTPController.resendOTP);
+router.post('/resend', protect, validateResendOTP, OTPController.resendOTP);
 
 export default router;
