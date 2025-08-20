@@ -192,9 +192,6 @@ UserInvestmentSchema.index({ investmentDuration: 1, status: 1 });
 UserInvestmentSchema.index({ 'payoutHistory.payoutDate': 1 });
 UserInvestmentSchema.index({ 'payoutHistory.transactionId': 1 });
 
-// Remove any unique constraints that might prevent multiple investments
-// Users should be able to invest multiple times in same round with different durations
-
 // Instance method for recording an interest payout
 UserInvestmentSchema.methods.recordInterestPayout = function (
   this: IUserInvestment,

@@ -293,8 +293,6 @@ export class InvestmentRoundService {
     // Save the updated round
     const updatedRound = await round.save();
 
-    console.log(options);
-
     return updatedRound;
   }
 

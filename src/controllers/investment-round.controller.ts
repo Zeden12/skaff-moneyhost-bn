@@ -94,7 +94,6 @@ export class InvestmentRoundController {
         data: investmentRound,
       });
     } catch (error) {
-      console.log(error);
       if (error instanceof ValidationError) {
         res.status(400).json({
           success: false,
@@ -405,7 +404,6 @@ export class InvestmentRoundController {
         },
       });
     } catch (error) {
-      console.log('Update share price error:', error);
       if (error instanceof ValidationError) {
         res.status(400).json({
           success: false,

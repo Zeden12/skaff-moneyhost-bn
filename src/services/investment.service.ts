@@ -600,7 +600,6 @@ export class InvestmentService {
     investmentId: mongoose.Types.ObjectId,
     reason?: string
   ): Promise<IUserInvestment> {
-    console.log(reason);
     const investment = await UserInvestment.findById(investmentId);
 
     if (!investment) {

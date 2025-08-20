@@ -43,7 +43,18 @@ router.get(
 // Get user's investment summary
 router.get('/my-summary', protect, UserInvestmentController.getUserInvestmentSummary);
 
-// Get specific investment details
+// NEW: Get specific investment details with payout history
+router.get('/details/:investmentId', protect, UserInvestmentController.getInvestmentDetails);
+
+// NEW: Request capital withdrawal for an investment
+router.post(
+  '/capital-withdrawal/:investmentId',
+  protect,
+  requireOTP('withdrawal'),
+  UserInvestmentController.requestCapitalWithdrawal
+);
+
+// Get specific investment details (legacy route)
 router.get('/:investmentId', protect, UserInvestmentController.getInvestmentById);
 
 export default router;

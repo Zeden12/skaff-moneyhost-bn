@@ -63,7 +63,6 @@ export class UserInvestmentController {
         data: result,
       });
     } catch (error) {
-      console.log(error);
       if (error instanceof ValidationError) {
         res.status(400).json({
           success: false,
@@ -309,12 +308,129 @@ export class UserInvestmentController {
         message: 'Investment summary retrieved successfully',
         data: {
           totalInvested: result.totalInvested,
-          totalExpectedReturn: result.totalExpectedReturn,
+          totalInterestPaid: result.totalInterestPaid,
           activeInvestments: result.activeInvestments.length,
-          maturedInvestments: result.maturedInvestments.length,
+          completedInvestments: result.completedInvestments.length,
         },
       });
     } catch (error) {
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+      });
+    }
+  }
+
+  /**
+   * Request capital withdrawal for an investment (User action)
+   */
+  static async requestCapitalWithdrawal(req: Request, res: Response): Promise<void> {
+    try {
+      const { investmentId } = req.params;
+
+      if (!req.user || !req.userId) {
+        res.status(401).json({
+          success: false,
+          message: 'Authentication required',
+        });
+        return;
+      }
+
+      if (!investmentId) {
+        res.status(400).json({
+          success: false,
+          message: 'Investment ID is required',
+        });
+        return;
+      }
+
+      const userId = new mongoose.Types.ObjectId(req.userId);
+      const investmentObjectId = new mongoose.Types.ObjectId(investmentId);
+
+      const investment = await InvestmentService.requestCapitalWithdrawal(
+        userId,
+        investmentObjectId
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Capital withdrawal request submitted successfully. Awaiting admin approval.',
+        data: investment,
+      });
+    } catch (error) {
+      if (error instanceof ValidationError || error instanceof NotFoundError) {
+        res.status(400).json({
+          success: false,
+          message: error.message,
+        });
+        return;
+      }
+
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+      });
+    }
+  }
+
+  /**
+   * Get user's investment details with payout history
+   */
+  static async getInvestmentDetails(req: Request, res: Response): Promise<void> {
+    try {
+      const { investmentId } = req.params;
+
+      if (!req.user || !req.userId) {
+        res.status(401).json({
+          success: false,
+          message: 'Authentication required',
+        });
+        return;
+      }
+
+      if (!investmentId) {
+        res.status(400).json({
+          success: false,
+          message: 'Investment ID is required',
+        });
+        return;
+      }
+
+      const investment = await UserInvestmentService.getInvestmentById(
+        investmentId, 
+        new mongoose.Types.ObjectId(req.userId)
+      );
+
+      if (!investment) {
+        res.status(404).json({
+          success: false,
+          message: 'Investment not found',
+        });
+        return;
+      }
+
+      res.status(200).json({
+        success: true,
+        message: 'Investment details retrieved successfully',
+        data: {
+          investment,
+          payoutHistory: investment.payoutHistory,
+          totalInterestPaid: investment.totalInterestPaid,
+          pendingInterest: investment.pendingInterest,
+          nextPayoutDate: investment.nextMaturityDate,
+          daysUntilNextPayout: investment.daysUntilNextPayout,
+          capitalWithdrawalStatus: investment.capitalWithdrawalStatus,
+        },
+      });
+    } catch (error) {
+      if (error instanceof NotFoundError) {
+        res.status(404).json({
+          success: false,
+          message: error.message,
+        });
+        return;
+      }
+
       res.status(500).json({
         success: false,
         message: 'Internal server error',
