@@ -17,5 +17,7 @@ router.get('/payouts/upcoming', protectCompany, CompanyController.getCompanyUpco
 
 // GET /api/company/transactions/recent - Get recent transactions for the company
 router.get('/transactions/recent', protectCompany, CompanyController.getCompanyRecentTransactions);
+// GET /api/company/shares - Get investment options (shares) for the current round
+router.get('/shares', protectCompany, CompanyController.getCompanyShares);
 
 export default router;

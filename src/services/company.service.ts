@@ -157,6 +157,53 @@ export default class CompanyService {
       throw error;
     }
   }
+  /**
+   * Get company share offerings (investment options for the current round)
+   */
+  public static async getCompanyShares(companyId: Types.ObjectId) {
+    // Find active global period
+    const activeGlobalPeriod = await GlobalInvestmentPeriod.findOne({ isActive: true, status: 'active' });
+    if (!activeGlobalPeriod) {
+      return { 
+        roundId: null,
+        title: null,
+        sharePrice: 0,
+        totalShares: 0,
+        availableShares: 0,
+        soldShares: 0,
+        totalInvestmentAmount: 0,
+        investmentOptions: []
+      };
+    }
+    // Find the most recent active or closed investment round for this company
+    const round = await InvestmentRound.findOne({
+      companyId,
+      globalPeriodId: activeGlobalPeriod._id,
+      status: { $in: ['active', 'closed'] }
+    }).sort({ createdAt: -1 });
+    if (!round) {
+      return { 
+        roundId: null,
+        title: null,
+        sharePrice: 0,
+        totalShares: 0,
+        availableShares: 0,
+        soldShares: 0,
+        totalInvestmentAmount: 0,
+        investmentOptions: []
+      };
+    }
+    return {
+      roundId: round._id,
+      title: round.title,
+      sharePrice: round.sharePrice,
+      totalShares: round.totalShares,
+      availableShares: round.availableShares,
+      soldShares: round.soldShares,
+      totalInvestmentAmount: round.totalInvestmentAmount,
+      investmentOptions: round.investmentOptions
+    };
+  }
 
   /**
    * Get upcoming interest payouts for company investors

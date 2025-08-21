@@ -191,4 +191,25 @@ export default class CompanyController {
       });
     }
   }
+  /**
+   * Get investment options (shares) for the current round
+   */
+  public static async getCompanyShares(req: Request, res: Response): Promise<void> {
+    try {
+      const companyId = req.companyId;
+      if (!companyId) {
+        res.status(401).json({ success: false, error: 'Authentication required' });
+        return;
+      }
+      const sharesData = await CompanyService.getCompanyShares(new Types.ObjectId(companyId));
+      res.status(200).json({
+        success: true,
+        message: 'Company shares retrieved successfully',
+        data: sharesData,
+      });
+    } catch (error: any) {
+      console.error('Error getting company shares:', error);
+      res.status(500).json({ success: false, error: 'Failed to retrieve company shares' });
+    }
+  }
 }
