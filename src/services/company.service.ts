@@ -347,30 +347,35 @@ export default class CompanyService {
     if (!activePeriod) {
       return { totalInvested: 0, totalSharesSold: 0, totalInvestors: 0, investors: [] as any[] };
     }
-    // Aggregate per-investor totals for this company and period
-    const investorsData = await UserInvestment.aggregate([
-      { $match: { companyId, globalPeriodId: activePeriod._id, status: 'active' } },
-      { $group: {
-          _id: '$userId',
-          sharesOwned: { $sum: '$sharesOwned' },
-          totalInvested: { $sum: '$totalInvested' }
-      } },
-      { $lookup: {
-          from: 'users', localField: '_id', foreignField: '_id', as: 'user'
-      } },
-      { $unwind: '$user' },
-      { $project: {
-          userId: '$_id',
-          name: { $concat: ['$user.firstName', ' ', '$user.lastName'] },
-          email: '$user.email',
-          sharesOwned: 1,
-          totalInvested: 1
-      } }
-    ]);
+    // Fetch only the specified fields for active investments
+    const investments = await UserInvestment.find(
+      { companyId, globalPeriodId: activePeriod._id, status: 'active' },
+      {
+        userId: 1,
+        sharesOwned: 1,
+        sharePrice: 1,
+        totalInvested: 1,
+        investmentDuration: 1,
+        interestRate: 1,
+        status: 1,
+        investmentDate: 1,
+        nextMaturityDate: 1,
+        totalInterestPaid: 1,
+        payoutHistory: 1,
+        capitalWithdrawalStatus: 1
+      }
+    )
+      .populate('userId', 'firstName lastName email')
+      .lean();
     // Compute totals
-    const totalInvested = investorsData.reduce((sum, inv) => sum + inv.totalInvested, 0);
-    const totalSharesSold = investorsData.reduce((sum, inv) => sum + inv.sharesOwned, 0);
-    const totalInvestors = investorsData.length;
-    return { totalInvested, totalSharesSold, totalInvestors, investors: investorsData };
+    const totalInvested = investments.reduce((sum, inv) => sum + inv.totalInvested, 0);
+    const totalSharesSold = investments.reduce((sum, inv) => sum + inv.sharesOwned, 0);
+    const totalInvestors = Array.from(new Set(investments.map(inv => inv.userId.toString()))).length;
+    return {
+      totalInvested,
+      totalSharesSold,
+      totalInvestors,
+      investors: investments
+    };
   }
 }
