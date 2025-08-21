@@ -212,4 +212,25 @@ export default class CompanyController {
       res.status(500).json({ success: false, error: 'Failed to retrieve company shares' });
     }
   }
+  /**
+   * Get investment summary (totals and per-investor) for active global period
+   */
+  public static async getCompanyInvestmentSummary(req: Request, res: Response): Promise<void> {
+    try {
+      const companyId = req.companyId;
+      if (!companyId) {
+        res.status(401).json({ success: false, error: 'Authentication required' });
+        return;
+      }
+      const summary = await CompanyService.getCompanyInvestmentSummary(new Types.ObjectId(companyId));
+      res.status(200).json({
+        success: true,
+        message: 'Company investment summary retrieved successfully',
+        data: summary
+      });
+    } catch (error: any) {
+      console.error('Error getting company investment summary:', error);
+      res.status(500).json({ success: false, error: 'Failed to retrieve investment summary' });
+    }
+  }
 }

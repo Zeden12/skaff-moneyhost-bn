@@ -337,4 +337,40 @@ export default class CompanyService {
       throw error;
     }
   }
+
+    /**
+   * Get investment summary for active global period: totals and per-investor data
+   */
+  public static async getCompanyInvestmentSummary(companyId: Types.ObjectId) {
+    // Find active global period
+    const activePeriod = await GlobalInvestmentPeriod.findOne({ isActive: true, status: 'active' });
+    if (!activePeriod) {
+      return { totalInvested: 0, totalSharesSold: 0, totalInvestors: 0, investors: [] as any[] };
+    }
+    // Aggregate per-investor totals for this company and period
+    const investorsData = await UserInvestment.aggregate([
+      { $match: { companyId, globalPeriodId: activePeriod._id, status: 'active' } },
+      { $group: {
+          _id: '$userId',
+          sharesOwned: { $sum: '$sharesOwned' },
+          totalInvested: { $sum: '$totalInvested' }
+      } },
+      { $lookup: {
+          from: 'users', localField: '_id', foreignField: '_id', as: 'user'
+      } },
+      { $unwind: '$user' },
+      { $project: {
+          userId: '$_id',
+          name: { $concat: ['$user.firstName', ' ', '$user.lastName'] },
+          email: '$user.email',
+          sharesOwned: 1,
+          totalInvested: 1
+      } }
+    ]);
+    // Compute totals
+    const totalInvested = investorsData.reduce((sum, inv) => sum + inv.totalInvested, 0);
+    const totalSharesSold = investorsData.reduce((sum, inv) => sum + inv.sharesOwned, 0);
+    const totalInvestors = investorsData.length;
+    return { totalInvested, totalSharesSold, totalInvestors, investors: investorsData };
+  }
 }
