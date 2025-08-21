@@ -45,27 +45,44 @@ export const protect = async (req: Request, res: Response, next: NextFunction) =
     // Verify token
     const decoded = jwt.verify(token, config.jwtSecret) as JwtPayload;
 
-    // Check if user still exists
-    const user = (await User.findById(decoded.id)) as IUser | null;
-    if (!user) {
-      return res.status(401).json({
-        success: false,
-        error: 'User no longer exists',
-      });
-    }
+    // Check if this is a company token
+    if (decoded.type === 'company' || decoded.role === 'company') {
+      // Handle company authentication
+      const company = (await Company.findById(decoded.id)) as ICompany | null;
+      if (!company) {
+        return res.status(401).json({
+          success: false,
+          error: 'Company no longer exists',
+        });
+      }
 
-    // Check if user is banned
-    if (user.isBanned) {
-      return res.status(403).json({
-        success: false,
-        error: 'Your account has been suspended',
-      });
-    }
+      // Add company to request object
+      req.company = company;
+      req.companyId = (company._id as any).toString();
+      next();
+    } else {
+      // Handle user authentication
+      const user = (await User.findById(decoded.id)) as IUser | null;
+      if (!user) {
+        return res.status(401).json({
+          success: false,
+          error: 'User no longer exists',
+        });
+      }
 
-    // Add user to request object
-    req.user = user;
-    req.userId = user._id.toString();
-    next();
+      // Check if user is banned
+      if (user.isBanned) {
+        return res.status(403).json({
+          success: false,
+          error: 'Your account has been suspended',
+        });
+      }
+
+      // Add user to request object
+      req.user = user;
+      req.userId = user._id.toString();
+      next();
+    }
   } catch (error) {
     return res.status(401).json({
       success: false,
@@ -119,8 +136,8 @@ export const protectCompany = async (req: Request, res: Response, next: NextFunc
   let token;
 
   // Check for token in cookies
-  if (req.cookies && req.cookies.companyToken) {
-    token = req.cookies.companyToken;
+  if (req.cookies && req.cookies.token) {
+    token = req.cookies.token;
   }
   // Check authorization header as fallback
   else if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
@@ -139,7 +156,7 @@ export const protectCompany = async (req: Request, res: Response, next: NextFunc
     const decoded = jwt.verify(token, config.jwtSecret) as JwtPayload;
 
     // Check if this is a company token
-    if (decoded.type !== 'company') {
+    if (decoded.role !== 'company') {
       return res.status(401).json({
         success: false,
         error: 'Invalid token type',
