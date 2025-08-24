@@ -1,4 +1,5 @@
 import User from '../models/user.model';
+import UserInvestment from '../models/user-investment.model';
 import emailService from '../utils/email.utils';
 
 export default class UserService {
@@ -101,5 +102,65 @@ export default class UserService {
       totalPages: Math.ceil(total / limit),
       total,
     };
+  }
+
+  public static async getAllInvestors(page: number = 1, limit: number = 10) {
+    try {
+      const skip = (page - 1) * limit;
+
+      const investorIds = await UserInvestment.distinct('userId');
+
+      const [investors, total] = await Promise.all([
+        User.find({
+          _id: { $in: investorIds },
+          role: 'user',
+        })
+          .select('firstName lastName email phone createdAt')
+          .skip(skip)
+          .limit(limit)
+          .sort({ createdAt: -1 }),
+        User.countDocuments({
+          _id: { $in: investorIds },
+          role: 'user',
+        }),
+      ]);
+
+      const investorsWithBasicInfo = await Promise.all(
+        investors.map(async (investor) => {
+          const investments = await UserInvestment.find({ userId: investor._id })
+            .populate('companyId', 'name')
+            .sort({ investmentDate: -1 });
+
+          const totalShares = investments.reduce((sum, inv) => sum + inv.sharesOwned, 0);
+
+          return {
+            _id: investor._id,
+            name: `${investor.firstName} ${investor.lastName}`,
+            email: investor.email,
+            phone: investor.phone,
+            totalShares,
+            totalInvestments: investments.length,
+            joinDate: investor.createdAt,
+            investments: investments.map((inv) => ({
+              companyName: (inv.companyId as any)?.name || 'Unknown Company',
+              shares: inv.sharesOwned,
+              amount: inv.totalInvested,
+              date: inv.investmentDate,
+            })),
+          };
+        })
+      );
+
+      return {
+        success: true,
+        data: investorsWithBasicInfo,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+        total,
+      };
+    } catch (error) {
+      throw error;
+    }
   }
 }

@@ -9,9 +9,11 @@ import config from './config/env.config';
 
 const app: Express = express();
 
+app.use(cors({ origin: config.clientUrl, credentials: true }));
+app.options('*', cors({ origin: config.clientUrl, credentials: true }));
+
 app.use(morgan('dev'));
 app.use(express.json());
-app.use(cors());
 app.use(cookieParser());
 app.use(express.urlencoded({ extended: true }));
 
