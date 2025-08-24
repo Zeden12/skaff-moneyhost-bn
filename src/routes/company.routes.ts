@@ -21,5 +21,7 @@ router.get('/transactions/recent', protectCompany, CompanyController.getCompanyR
 router.get('/shares', protectCompany, CompanyController.getCompanyShares);
 // GET /api/company/investments/summary - Get totals and per-investor breakdown
 router.get('/investments/summary', protectCompany, CompanyController.getCompanyInvestmentSummary);
+// GET /api/company/investments/all - Get all company investments (both upcoming and past payouts)
+router.get('/investments/all', protectCompany, CompanyController.getCompanyAllInvestments);
 
 export default router;

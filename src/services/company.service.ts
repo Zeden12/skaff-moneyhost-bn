@@ -339,6 +339,73 @@ export default class CompanyService {
   }
 
     /**
+   * Get all company investments for interest payout management (upcoming and past)
+   */
+  public static async getCompanyAllInvestments(companyId: Types.ObjectId) {
+    try {
+      const allInvestments = await UserInvestment.find({
+        companyId,
+        status: { $in: ['active', 'withdrawn'] }
+      })
+      .populate('userId', 'firstName lastName email')
+      .populate('investmentRoundId', 'title sharePrice')
+      .populate('globalPeriodId', 'title')
+      .sort({ nextMaturityDate: 1 })
+      .select('userId nextMaturityDate totalInvested interestRate investmentDuration sharesOwned investmentDate lastPayoutDate status totalInterestPaid payoutHistory');
+
+      const formattedInvestments = allInvestments.map(investment => {
+        // Calculate interest amount manually
+        const durationInMonths = investment.investmentDuration;
+        const monthlyRate = investment.interestRate / 100 / 12;
+        const interestAmount = investment.totalInvested * monthlyRate * durationInMonths;
+
+        // Determine status based on investment status
+        const isUpcoming = investment.status === 'active';
+        const isPaid = investment.status === 'withdrawn';
+
+        // Calculate days until payout (only relevant for active investments)
+        let daysUntilPayout = 0;
+        if (isUpcoming) {
+          daysUntilPayout = Math.ceil(
+            (investment.nextMaturityDate.getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24)
+          );
+        }
+
+        return {
+          id: investment._id.toString(),
+          investmentId: investment._id,
+          investor: `${(investment.userId as any).firstName} ${(investment.userId as any).lastName}`,
+          email: (investment.userId as any).email,
+          sharesOwned: investment.sharesOwned,
+          sharePrice: (investment.investmentRoundId as any)?.sharePrice || 0,
+          totalInvested: investment.totalInvested,
+          investmentDuration: investment.investmentDuration,
+          interestRate: investment.interestRate,
+          nextPayoutDate: isUpcoming ? investment.nextMaturityDate.toISOString() : null,
+          lastPayoutDate: investment.lastPayoutDate ? investment.lastPayoutDate.toISOString() : investment.investmentDate.toISOString(),
+          amountDue: isUpcoming ? Math.round(interestAmount * 100) / 100 : 0,
+          status: isUpcoming ? 'upcoming' : 'paid', 
+          daysUntilPayout,
+          investmentDate: investment.investmentDate,
+          totalInterestPaid: investment.totalInterestPaid || 0,
+          payoutHistory: investment.payoutHistory || [],
+          roundInfo: {
+            title: (investment.investmentRoundId as any)?.title || 'N/A',
+            sharePrice: (investment.investmentRoundId as any)?.sharePrice || 0
+          },
+          globalPeriod: {
+            title: (investment.globalPeriodId as any)?.title || 'N/A'
+          }
+        };
+      });
+
+      return formattedInvestments;
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  /**
    * Get investment summary for active global period: totals and per-investor data
    */
   public static async getCompanyInvestmentSummary(companyId: Types.ObjectId) {

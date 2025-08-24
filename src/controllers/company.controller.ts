@@ -233,4 +233,49 @@ export default class CompanyController {
       res.status(500).json({ success: false, error: 'Failed to retrieve investment summary' });
     }
   }
+
+  /**
+   * Get all company investments for interest payout management (both upcoming and past)
+   */
+  public static async getCompanyAllInvestments(req: Request, res: Response): Promise<void> {
+    try {
+      const companyId = req.companyId;
+      
+      if (!companyId) {
+        res.status(401).json({
+          success: false,
+          error: 'Authentication required',
+        });
+        return;
+      }
+
+      const allInvestments = await CompanyService.getCompanyAllInvestments(new Types.ObjectId(companyId));
+
+      // Separate upcoming and past investments
+      const upcomingInvestments = allInvestments.filter(inv => inv.status === 'upcoming');
+      const pastInvestments = allInvestments.filter(inv => inv.status === 'paid');
+
+      res.status(200).json({
+        success: true,
+        message: 'All company investments retrieved successfully',
+        data: {
+          all: allInvestments,
+          upcoming: upcomingInvestments,
+          past: pastInvestments,
+          counts: {
+            total: allInvestments.length,
+            upcoming: upcomingInvestments.length,
+            past: pastInvestments.length
+          }
+        },
+      });
+    } catch (error: any) {
+      console.error('Error getting all company investments:', error);
+
+      res.status(500).json({
+        success: false,
+        error: 'Failed to retrieve company investments',
+      });
+    }
+  }
 }
