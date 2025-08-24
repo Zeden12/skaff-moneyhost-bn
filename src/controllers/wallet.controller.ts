@@ -163,76 +163,6 @@ export class WalletController {
   }
 
   /**
-   * Admin: Process payout for specific investment
-   */
-  static async processInvestmentPayout(req: Request, res: Response): Promise<void> {
-    try {
-      const { investmentId } = req.params;
-
-      if (!investmentId) {
-        res.status(400).json({
-          success: false,
-          message: 'Investment ID is required',
-        });
-        return;
-      }
-
-      const result = await WalletService.processInvestmentPayout(
-        new mongoose.Types.ObjectId(investmentId)
-      );
-
-      res.status(200).json({
-        success: true,
-        message: 'Investment payout processed successfully',
-        data: {
-          investmentId,
-          payoutAmount: result.investment.expectedReturn,
-          paidOutAt: result.investment.paidOutAt,
-          userBalance: result.userWallet.balance,
-          companyBalance: result.companyWallet.balance,
-        },
-      });
-    } catch (error) {
-      if (error instanceof ValidationError) {
-        res.status(400).json({
-          success: false,
-          message: error.message,
-        });
-      } else if (error instanceof NotFoundError) {
-        res.status(404).json({
-          success: false,
-          message: error.message,
-        });
-      } else {
-        res.status(500).json({
-          success: false,
-          message: 'Internal server error',
-        });
-      }
-    }
-  }
-
-  /**
-   * Admin: Process all matured investments
-   */
-  static async processMaturedInvestments(req: Request, res: Response): Promise<void> {
-    try {
-      const result = await WalletService.processMaturedInvestments();
-
-      res.status(200).json({
-        success: true,
-        message: 'Matured investments processed',
-        data: result,
-      });
-    } catch (error) {
-      res.status(500).json({
-        success: false,
-        message: 'Internal server error',
-      });
-    }
-  }
-
-  /**
    * Admin: Lock/unlock wallet
    */
   static async setWalletLockStatus(req: Request, res: Response): Promise<void> {
@@ -313,93 +243,33 @@ export class WalletController {
   }
 
   /**
-   * Admin: Get matured investments for a company (before payout)
+   * Process interest payout for a specific investment (Admin)
    */
-  static async getCompanyMaturedInvestments(req: Request, res: Response): Promise<void> {
+  static async processInterestPayout(req: Request, res: Response): Promise<void> {
     try {
-      const { companyId } = req.params;
+      const { investmentId } = req.params;
 
-      if (!companyId) {
+      if (!investmentId) {
         res.status(400).json({
           success: false,
-          message: 'Company ID is required',
+          message: 'Investment ID is required',
         });
         return;
       }
 
-      const maturedData = await WalletService.getCompanyMaturedInvestments(
-        new mongoose.Types.ObjectId(companyId)
+      const result = await WalletService.processInterestPayout(
+        new mongoose.Types.ObjectId(investmentId)
       );
 
       res.status(200).json({
         success: true,
-        message: 'Company matured investments retrieved successfully',
-        data: maturedData,
-      });
-    } catch (error) {
-      res.status(500).json({
-        success: false,
-        message: 'Internal server error',
-      });
-    }
-  }
-
-  /**
-   * Admin: Process all matured investments for a specific company
-   */
-  static async processCompanyPayouts(req: Request, res: Response): Promise<void> {
-    try {
-      const { companyId } = req.params;
-
-      if (!companyId) {
-        res.status(400).json({
-          success: false,
-          message: 'Company ID is required',
-        });
-        return;
-      }
-
-      // First check if there are matured investments and if company can afford them
-      const maturedData = await WalletService.getCompanyMaturedInvestments(
-        new mongoose.Types.ObjectId(companyId)
-      );
-
-      if (maturedData.maturedInvestments.length === 0) {
-        res.status(200).json({
-          success: true,
-          message: 'No matured investments found for this company',
-          data: {
-            processedCount: 0,
-            failedCount: 0,
-            totalPaidOut: 0,
-            failures: [],
-          },
-        });
-        return;
-      }
-
-      if (!maturedData.canAffordPayouts) {
-        res.status(400).json({
-          success: false,
-          message: `Company has insufficient funds for payouts. Required: $${maturedData.totalPayoutAmount}, Available: $${maturedData.companyBalance}`,
-          data: {
-            companyBalance: maturedData.companyBalance,
-            requiredAmount: maturedData.totalPayoutAmount,
-            maturedInvestmentsCount: maturedData.maturedInvestments.length,
-          },
-        });
-        return;
-      }
-
-      // Process the payouts
-      const result = await WalletService.processCompanyMaturedInvestments(
-        new mongoose.Types.ObjectId(companyId)
-      );
-
-      res.status(200).json({
-        success: true,
-        message: `Successfully processed ${result.processedCount} payouts for company`,
-        data: result,
+        message: 'Interest payout processed successfully',
+        data: {
+          interestPaid: result.interestPaid,
+          nextPayoutDate: result.investment.nextMaturityDate,
+          userBalance: result.userWallet.balance,
+          companyBalance: result.companyWallet.balance,
+        },
       });
     } catch (error) {
       if (error instanceof ValidationError) {
@@ -418,7 +288,120 @@ export class WalletController {
         return;
       }
 
-      console.error('Process company payouts error:', error);
+      console.error('Process interest payout error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+      });
+    }
+  }
+
+  /**
+   * Process capital withdrawal for an investment (Admin)
+   */
+  static async processCapitalWithdrawal(req: Request, res: Response): Promise<void> {
+    try {
+      const { investmentId } = req.params;
+
+      if (!investmentId) {
+        res.status(400).json({
+          success: false,
+          message: 'Investment ID is required',
+        });
+        return;
+      }
+
+      const result = await WalletService.processCapitalWithdrawal(
+        new mongoose.Types.ObjectId(investmentId)
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Capital withdrawal processed successfully',
+        data: {
+          capitalReturned: result.investment.totalInvested,
+          userBalance: result.userWallet.balance,
+          companyBalance: result.companyWallet.balance,
+          investment: result.investment,
+        },
+      });
+    } catch (error) {
+      if (error instanceof ValidationError) {
+        res.status(400).json({
+          success: false,
+          message: error.message,
+        });
+        return;
+      }
+
+      if (error instanceof NotFoundError) {
+        res.status(404).json({
+          success: false,
+          message: error.message,
+        });
+        return;
+      }
+
+      console.error('Process capital withdrawal error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+      });
+    }
+  }
+
+  /**
+   * Process all matured interest payouts (Batch Admin Operation)
+   */
+  static async processAllMaturedInterestPayouts(req: Request, res: Response): Promise<void> {
+    try {
+      const result = await WalletService.processAllMaturedInterestPayouts();
+
+      res.status(200).json({
+        success: true,
+        message: `Batch processing completed. ${result.successfulPayouts} successful, ${result.failedPayouts.length} failed.`,
+        data: result,
+      });
+    } catch (error) {
+      console.error('Batch interest payout error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+      });
+    }
+  }
+
+  /**
+   * Get investments ready for interest payout (Admin Dashboard)
+   */
+  static async getInvestmentsReadyForPayout(req: Request, res: Response): Promise<void> {
+    try {
+      const { companyId } = req.query;
+
+      const companyObjectId = companyId ? new mongoose.Types.ObjectId(companyId as string) : undefined;
+      
+      const investments = await WalletService.findInvestmentsReadyForInterestPayout();
+
+      // Filter by company if specified
+      const filteredInvestments = companyObjectId 
+        ? investments.filter(inv => inv.companyId.equals(companyObjectId))
+        : investments;
+
+      const totalInterestDue = filteredInvestments.reduce((sum, inv) => {
+        return sum + inv.nextInterestAmount;
+      }, 0);
+
+      res.status(200).json({
+        success: true,
+        message: 'Investments ready for payout retrieved successfully',
+        data: {
+          investments: filteredInvestments,
+          count: filteredInvestments.length,
+          totalInterestDue,
+        },
+      });
+    } catch (error) {
+      console.error('Get investments ready for payout error:', error);
       res.status(500).json({
         success: false,
         message: 'Internal server error',

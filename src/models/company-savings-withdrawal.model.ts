@@ -2,7 +2,7 @@ import mongoose, { Schema, Document } from 'mongoose';
 
 export interface ICompanySavingsWithdrawal extends Document {
   companyId: mongoose.Types.ObjectId;
-  agentUserId: mongoose.Types.ObjectId;
+  agentUserId?: mongoose.Types.ObjectId;
   amount: number;
   status: 'pending' | 'admin_approved' | 'completed' | 'rejected';
   adminApprovedAt?: Date;
@@ -18,7 +18,7 @@ export interface ICompanySavingsWithdrawal extends Document {
 const CompanySavingsWithdrawalSchema = new Schema(
   {
     companyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', required: true },
-    agentUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    agentUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: false },
     amount: { type: Number, required: true },
     status: {
       type: String,

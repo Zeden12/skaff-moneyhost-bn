@@ -7,7 +7,7 @@ export interface ITransaction extends Document {
   amount: number;
   description?: string;
   status: 'pending' | 'completed' | 'failed';
-  transactionType: 'peer_to_peer' | 'investment' | 'payout';
+  transactionType: 'peer_to_peer' | 'investment' | 'payout' | 'interest_payout' | 'capital_withdrawal';
   transactionReference: string;
   failureReason?: string;
   completedAt?: Date;
@@ -44,7 +44,7 @@ const TransactionSchema = new Schema(
     },
     transactionType: {
       type: String,
-      enum: ['peer_to_peer', 'investment', 'payout'],
+      enum: ['peer_to_peer', 'investment', 'payout', 'interest_payout', 'capital_withdrawal'],
       default: 'peer_to_peer',
     },
     transactionReference: {

@@ -21,10 +21,14 @@ router.post('/logout', AuthController.logoutUser);
 // Company authentication routes
 router.post('/company/login', validateCompanyLogin, AuthController.loginCompany);
 router.post('/company/logout', AuthController.logoutCompany);
+
+// Unified current entity route (handles both users and companies)
+router.get('/me', protect, AuthController.getMe);
+
+// Legacy routes for backward compatibility now using the unified me route
 router.get('/company/me', protectCompany, AuthController.getCurrentCompany);
 
-// Current user route
-router.get('/me', protect, AuthController.getCurrentUser);
+// router.get('/user/me', protect, AuthController.getCurrentUser);
 
 // Password reset routes
 router.post('/forgot-password', validateForgotPassword, AuthController.forgotPassword);

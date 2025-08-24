@@ -314,7 +314,91 @@ export default class AuthService {
   }
 
   /**
-   * Company login
+   * Unified login for users, agents, and companies
+   */
+  public static async login(loginData: IUserLoginData & { userType?: 'user' | 'company' }): Promise<ILoginResponse> {
+    try {
+      // Try to find user first
+      let user = await User.findOne({ email: loginData.email });
+      let isCompany = false;
+      let entityData: any = null;
+
+      if (!user && (loginData.userType === 'company' || !loginData.userType)) {
+        // Try to find company if no user found
+        const company = await Company.findOne({ email: loginData.email });
+        if (company) {
+          isCompany = true;
+          entityData = company;
+        }
+      } else if (user) {
+        entityData = user;
+      }
+
+      if (!entityData) {
+        throw new Error('Invalid credentials');
+      }
+
+      const isPasswordValid = await bcrypt.compare(loginData.password, entityData.password);
+      if (!isPasswordValid) {
+        throw new Error('Invalid credentials');
+      }
+
+      if (!isCompany) {
+        // User-specific validation checks
+        if (!user?.isEmailVerified) {
+          throw new Error('Please verify your email before logging in.');
+        }
+
+        if (!user?.isVerified) {
+          throw new Error('Your account is not verified');
+        }
+
+        if (user?.isBanned) {
+          throw new Error('Your account has been suspended');
+        }
+      }
+
+      // Generate unified JWT token
+      const token = jwt.sign(
+        {
+          id: entityData._id,
+          email: entityData.email,
+          role: isCompany ? 'company' : entityData.role,
+          userType: isCompany ? 'company' : 'user',
+        },
+        config.jwtSecret,
+        { expiresIn: '7d' }
+      );
+
+      // Remove password from response
+      const { password: _, ...entityWithoutPassword } = entityData.toObject();
+
+      // Normalize response format
+      const userResponse = {
+        ...entityWithoutPassword,
+        _id: entityWithoutPassword._id.toString(),
+        wallet: entityWithoutPassword.wallet?.toString(),
+        // For companies, map company fields to user-like structure
+        firstName: isCompany ? entityWithoutPassword.name : entityWithoutPassword.firstName,
+        lastName: isCompany ? '' : entityWithoutPassword.lastName,
+        phone: isCompany ? '' : entityWithoutPassword.phone,
+        role: isCompany ? 'company' : entityWithoutPassword.role,
+        isVerified: isCompany ? true : entityWithoutPassword.isVerified,
+        isBanned: isCompany ? false : entityWithoutPassword.isBanned,
+        isEmailVerified: isCompany ? true : entityWithoutPassword.isEmailVerified,
+      } as IUserResponseData;
+
+      return {
+        user: userResponse,
+        token,
+      };
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  /**
+   * Company login (legacy - now uses unified login)
    */
   public static async loginCompany(loginData: ICompanyLoginData): Promise<ICompanyLoginResponse> {
     try {

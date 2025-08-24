@@ -168,16 +168,13 @@ export class InvestmentService {
       throw new ValidationError('Not enough shares available');
     }
 
-    // Calculate maturity date
+    // Calculate maturity date (first interest payout date)
     const investmentDate = new Date();
-    const maturityDate = new Date(investmentDate);
-    maturityDate.setMonth(maturityDate.getMonth() + data.investmentDuration);
+    const nextMaturityDate = new Date(investmentDate);
+    nextMaturityDate.setMonth(nextMaturityDate.getMonth() + data.investmentDuration);
 
-    // Calculate expected return (using simple interest)
+    // For new interest-only system, we only track the principal amount
     const principal = sharesToBuy * investmentRound.sharePrice;
-    const annualInterest = (principal * investmentOption.interestRate) / 100;
-    const timeInYears = data.investmentDuration / 12;
-    const expectedReturn = principal + annualInterest * timeInYears;
 
     // WALLET INTEGRATION: Check user balance and transfer funds
     const userBalance = await WalletService.checkBalance('user', data.userId);
@@ -212,7 +209,7 @@ export class InvestmentService {
           // Update existing investment
           existingInvestment.sharesOwned += sharesToBuy;
           existingInvestment.totalInvested += principal;
-          existingInvestment.expectedReturn += expectedReturn - principal; // Add only the profit part
+          // Note: No expectedReturn field in new model
           await existingInvestment.save({ session });
 
           // Update investment round
@@ -239,9 +236,12 @@ export class InvestmentService {
       totalInvested: principal,
       investmentDuration: data.investmentDuration,
       interestRate: investmentOption.interestRate,
-      expectedReturn,
+      // NEW: Interest-only payout system fields
       investmentDate,
-      maturityDate,
+      nextMaturityDate,
+      totalInterestPaid: 0,
+      payoutHistory: [],
+      capitalWithdrawalStatus: 'none',
       status: 'active',
     });
 
@@ -275,13 +275,71 @@ export class InvestmentService {
   }
 
   /**
+   * Calculate periodic interest amount for an investment
+   */
+  static calculatePeriodicInterest(
+    principal: number,
+    annualInterestRate: number,
+    durationInMonths: number
+  ): number {
+    const monthlyRate = annualInterestRate / 100 / 12;
+    return principal * monthlyRate * durationInMonths;
+  }
+
+  /**
+   * Calculate total accumulated interest from investment start date
+   */
+  static calculateAccumulatedInterest(
+    principal: number,
+    annualInterestRate: number,
+    investmentDate: Date,
+    currentDate: Date = new Date()
+  ): number {
+    const timeDiff = currentDate.getTime() - investmentDate.getTime();
+    const daysElapsed = Math.floor(timeDiff / (1000 * 3600 * 24));
+    const yearsElapsed = daysElapsed / 365;
+
+    return principal * (annualInterestRate / 100) * yearsElapsed;
+  }
+
+  /**
+   * Update investment's next maturity date (rolling system)
+   */
+  static calculateNextMaturityDate(currentMaturityDate: Date, durationInMonths: number): Date {
+    const nextMaturity = new Date(currentMaturityDate);
+    nextMaturity.setMonth(nextMaturity.getMonth() + durationInMonths);
+    return nextMaturity;
+  }
+
+  /**
+   * Get investments ready for interest payout
+   */
+  static async getInvestmentsReadyForPayout(
+    companyId?: mongoose.Types.ObjectId
+  ): Promise<IUserInvestment[]> {
+    const query: any = {
+      status: 'active',
+      nextMaturityDate: { $lte: new Date() },
+    };
+
+    if (companyId) {
+      query.companyId = companyId;
+    }
+
+    return await UserInvestment.find(query)
+      .populate('userId', 'firstName lastName email')
+      .populate('companyId', 'name')
+      .sort({ nextMaturityDate: 1 });
+  }
+
+  /**
    * Get user's investments grouped by duration
    */
   static async getUserInvestments(userId: string): Promise<{
     activeInvestments: IUserInvestment[];
-    maturedInvestments: IUserInvestment[];
+    completedInvestments: IUserInvestment[];
     totalInvested: number;
-    totalExpectedReturn: number;
+    totalInterestPaid: number;
   }> {
     const investments = await UserInvestment.find({ userId })
       .populate('companyId', 'name type location')
@@ -289,18 +347,21 @@ export class InvestmentService {
       .sort({ investmentDate: -1 });
 
     const activeInvestments = investments.filter((inv) => inv.status === 'active');
-    const maturedInvestments = investments.filter((inv) =>
-      ['matured', 'paid_out'].includes(inv.status)
+    const completedInvestments = investments.filter((inv) =>
+      ['withdrawn', 'cancelled'].includes(inv.status)
     );
 
     const totalInvested = investments.reduce((sum, inv) => sum + inv.totalInvested, 0);
-    const totalExpectedReturn = activeInvestments.reduce((sum, inv) => sum + inv.expectedReturn, 0);
+    const totalInterestPaid = activeInvestments.reduce(
+      (sum, inv) => sum + inv.totalInterestPaid,
+      0
+    );
 
     return {
       activeInvestments,
-      maturedInvestments,
+      completedInvestments,
       totalInvested,
-      totalExpectedReturn,
+      totalInterestPaid, // Changed from totalExpectedReturn
     };
   }
 
@@ -477,5 +538,105 @@ export class InvestmentService {
       totalInvested: investments.reduce((sum, inv) => sum + inv.totalInvested, 0),
       activeInvestments: investments.filter((inv) => inv.status === 'active').length,
     };
+  }
+
+  /**
+   * Request capital withdrawal for an investment
+   */
+  static async requestCapitalWithdrawal(
+    userId: mongoose.Types.ObjectId,
+    investmentId: mongoose.Types.ObjectId
+  ): Promise<IUserInvestment> {
+    const investment = await UserInvestment.findOne({
+      _id: investmentId,
+      userId,
+      status: 'active',
+    });
+
+    if (!investment) {
+      throw new NotFoundError('Active investment not found');
+    }
+
+    if (investment.capitalWithdrawalStatus === 'requested') {
+      throw new ValidationError('Capital withdrawal already requested for this investment');
+    }
+
+    if (investment.capitalWithdrawalStatus === 'approved') {
+      throw new ValidationError('Capital withdrawal already approved. Contact admin to process.');
+    }
+
+    // Request the withdrawal
+    return await investment.requestCapitalWithdrawal();
+  }
+
+  /**
+   * Admin approve capital withdrawal
+   */
+  static async approveCapitalWithdrawal(
+    investmentId: mongoose.Types.ObjectId
+  ): Promise<IUserInvestment> {
+    const investment = await UserInvestment.findById(investmentId);
+
+    if (!investment) {
+      throw new NotFoundError('Investment not found');
+    }
+
+    if (investment.status !== 'active') {
+      throw new ValidationError('Investment is not active');
+    }
+
+    if (investment.capitalWithdrawalStatus !== 'requested') {
+      throw new ValidationError('No capital withdrawal request found for this investment');
+    }
+
+    investment.capitalWithdrawalStatus = 'approved';
+    return await investment.save();
+  }
+
+  /**
+   * Admin reject capital withdrawal
+   */
+  static async rejectCapitalWithdrawal(
+    investmentId: mongoose.Types.ObjectId,
+    reason?: string
+  ): Promise<IUserInvestment> {
+    const investment = await UserInvestment.findById(investmentId);
+
+    if (!investment) {
+      throw new NotFoundError('Investment not found');
+    }
+
+    if (investment.capitalWithdrawalStatus !== 'requested') {
+      throw new ValidationError('No capital withdrawal request found for this investment');
+    }
+
+    investment.capitalWithdrawalStatus = 'none';
+    investment.capitalWithdrawalRequestDate = undefined;
+
+    return await investment.save();
+  }
+
+  /**
+   * Get all pending capital withdrawal requests
+   */
+  static async getPendingCapitalWithdrawals(): Promise<IUserInvestment[]> {
+    return await UserInvestment.find({
+      capitalWithdrawalStatus: 'requested',
+    })
+      .populate('userId', 'firstName lastName email')
+      .populate('companyId', 'name')
+      .sort({ capitalWithdrawalRequestDate: 1 });
+  }
+
+  /**
+   * Get approved capital withdrawals ready for processing
+   */
+  static async getApprovedCapitalWithdrawals(): Promise<IUserInvestment[]> {
+    return await UserInvestment.find({
+      capitalWithdrawalStatus: 'approved',
+    })
+      .populate('userId', 'firstName lastName email')
+      .populate('companyId', 'name')
+      .sort({ capitalWithdrawalRequestDate: 1 });
   }
 }

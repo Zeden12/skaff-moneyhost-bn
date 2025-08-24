@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { InvestmentService } from '../services/investment.service';
+import { InvestmentRoundService } from '../services/investment-round.service';
 import { ValidationError } from '../errors/validation.error';
 import { NotFoundError } from '../errors/notfound.error';
 import { ForbiddenError } from '../errors/forbidden.error';
@@ -93,7 +94,6 @@ export class InvestmentRoundController {
         data: investmentRound,
       });
     } catch (error) {
-      console.log(error);
       if (error instanceof ValidationError) {
         res.status(400).json({
           success: false,
@@ -340,6 +340,86 @@ export class InvestmentRoundController {
         success: false,
         message: 'Internal server error',
       });
+    }
+  }
+
+  /**
+   * Update share price for an investment round (Admin only)
+   */
+  static async updateSharePrice(req: Request, res: Response): Promise<void> {
+    try {
+      const { roundId } = req.params;
+      const { sharePrice, reason } = req.body;
+
+      if (!sharePrice) {
+        res.status(400).json({
+          success: false,
+          message: 'Share price is required',
+        });
+        return;
+      }
+
+      if (!req.user) {
+        res.status(401).json({
+          success: false,
+          message: 'Authentication required',
+        });
+        return;
+      }
+
+      const updatedBy = req.userId;
+
+      if (!updatedBy) {
+        res.status(401).json({
+          success: false,
+          message: 'Authentication required',
+        });
+        return;
+      }
+
+      if (typeof sharePrice !== 'number' || sharePrice <= 0) {
+        res.status(400).json({
+          success: false,
+          message: 'Share price must be a positive number',
+        });
+        return;
+      }
+
+      const updatedRound = await InvestmentRoundService.updateSharePrice(roundId, sharePrice, {
+        reason,
+        updatedBy: new mongoose.Types.ObjectId(updatedBy),
+      });
+
+      res.status(200).json({
+        success: true,
+        message: 'Share price updated successfully',
+        data: {
+          roundId: updatedRound._id,
+          companyId: updatedRound.companyId,
+          newSharePrice: updatedRound.sharePrice,
+          totalShares: updatedRound.totalShares,
+          availableShares: updatedRound.availableShares,
+          soldShares: updatedRound.soldShares,
+          updatedAt: updatedRound.updatedAt,
+        },
+      });
+    } catch (error) {
+      if (error instanceof ValidationError) {
+        res.status(400).json({
+          success: false,
+          message: error.message,
+        });
+      } else if (error instanceof NotFoundError) {
+        res.status(404).json({
+          success: false,
+          message: error.message,
+        });
+      } else {
+        res.status(500).json({
+          success: false,
+          message: 'Internal server error',
+        });
+      }
     }
   }
 

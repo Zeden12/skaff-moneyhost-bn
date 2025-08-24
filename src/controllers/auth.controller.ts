@@ -8,6 +8,20 @@ import {
 } from '../validations/auth.validation';
 import { tokenCookieConfig, clearCookieConfig } from '../config/cookie.config';
 import LogUtils from '../utils/log.utils';
+import { IUser } from '../models/user.model';
+import { ICompany } from '../models/company.model';
+
+// Extend Express Request interface
+declare global {
+  namespace Express {
+    interface Request {
+      user?: IUser;
+      company?: ICompany;
+      userId?: string;
+      companyId?: string;
+    }
+  }
+}
 
 export default class AuthController {
   public static async registerUser(req: Request, res: Response): Promise<void> {
@@ -29,7 +43,6 @@ export default class AuthController {
       if (error instanceof Error && error.message === 'User with this email already exists') {
         res.status(409).json({ success: false, error: error.message });
       } else {
-        console.log(error);
         res.status(500).json({ success: false, error: 'Server Error' });
       }
     }
@@ -37,9 +50,9 @@ export default class AuthController {
 
   public static async loginUser(req: Request, res: Response): Promise<void> {
     try {
-      const loginData: UserLoginInput = req.body;
+      const loginData: UserLoginInput & { userType?: 'user' | 'company' } = req.body;
 
-      const { user, token } = await AuthService.loginUser(loginData);
+      const { user, token } = await AuthService.login(loginData);
 
       // Log successful login
       try {
@@ -434,6 +447,56 @@ export default class AuthController {
       res.status(200).json({
         success: true,
         data: companyResponse,
+      });
+    } catch (error) {
+      res.status(500).json({
+        success: false,
+        error: 'Server Error',
+      });
+    }
+  }
+
+  /**
+   * Get current authenticated entity (user or company)
+   */
+  public static async getMe(req: Request, res: Response): Promise<void> {
+    try {
+      // Check if it's a company
+      if (req.company) {
+        const companyResponse = req.company.toObject();
+        delete companyResponse.password;
+
+        res.status(200).json({
+          success: true,
+          data: {
+            ...companyResponse,
+            userType: 'company',
+          },
+        });
+        return;
+      }
+
+      // Check if it's a user
+      if (req.user) {
+        const userResponse = req.user.toObject();
+        delete userResponse.password;
+        delete userResponse.resetPasswordToken;
+        delete userResponse.resetPasswordExpires;
+
+        res.status(200).json({
+          success: true,
+          data: {
+            ...userResponse,
+            userType: 'user',
+          },
+        });
+        return;
+      }
+
+      // Neither user nor company found
+      res.status(401).json({
+        success: false,
+        error: 'Not authenticated',
       });
     } catch (error) {
       res.status(500).json({
