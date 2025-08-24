@@ -11,6 +11,7 @@ const app: Express = express();
 
 app.use(cors({ origin: config.clientUrl, credentials: true }));
 app.options('*', cors({ origin: config.clientUrl, credentials: true }));
+
 app.use(morgan('dev'));
 app.use(express.json());
 app.use(cookieParser());

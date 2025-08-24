@@ -1,6 +1,6 @@
 import express from 'express';
 import OTPController from '../controllers/otp.controller';
-import { protect, isUser } from '../middleware/auth.middleware';
+import { protect } from '../middleware/auth.middleware';
 import {
   validateGenerateOTP,
   validateVerifyOTP,

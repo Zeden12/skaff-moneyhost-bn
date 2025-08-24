@@ -36,6 +36,7 @@ const config = {
 
   // Client URL for password reset links
   clientUrl: getOptionalEnvVar('CLIENT_URL', 'http://localhost:3001'),
+
   // Password reset token expiration time in minutes
   passwordResetExpires: getOptionalEnvVar('PASSWORD_RESET_EXPIRES', '60'),
 
