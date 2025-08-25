@@ -1,6 +1,7 @@
 import Deposit, { IDeposit } from '../models/deposit.model';
 import User from '../models/user.model';
 import Agent from '../models/agent.model';
+import Company from '../models/company.model';
 import Wallet from '../models/wallet.model';
 import mongoose from 'mongoose';
 import { ForbiddenError } from '../errors/forbidden.error';
@@ -8,7 +9,8 @@ import { ValidationError } from '../errors/validation.error';
 import { NotFoundError } from '../errors/notfound.error';
 
 interface CreateDepositInput {
-  userId: string;
+  userId?: string;
+  companyId?: string;
   agentUserId: string; // This is the User ID of the agent (not Agent table ID)
   amount: number;
 }
@@ -21,11 +23,29 @@ interface ApproveDepositInput {
 export default class DepositService {
   public static async createDeposit({
     userId,
+    companyId,
     agentUserId,
     amount,
   }: CreateDepositInput): Promise<IDeposit> {
-    if (!userId || !agentUserId || !amount || amount <= 0) {
+    if ((!userId && !companyId) || !agentUserId || !amount || amount <= 0) {
       throw new ValidationError('Invalid deposit data');
+    }
+
+    if (userId && companyId) {
+      throw new ValidationError('Cannot have both userId and companyId');
+    }
+
+    // Verify the depositor exists
+    if (userId) {
+      const user = await User.findById(userId);
+      if (!user) {
+        throw new NotFoundError('User not found');
+      }
+    } else if (companyId) {
+      const company = await Company.findById(companyId);
+      if (!company) {
+        throw new NotFoundError('Company not found');
+      }
     }
 
     // Verify agent exists and has agent role
@@ -34,12 +54,19 @@ export default class DepositService {
       throw new NotFoundError('Agent not found or invalid role');
     }
 
-    const deposit = await Deposit.create({
-      userId,
+    const depositData: any = {
       agentUserId,
       amount,
       status: 'pending',
-    });
+    };
+
+    if (userId) {
+      depositData.userId = userId;
+    } else {
+      depositData.companyId = companyId;
+    }
+
+    const deposit = await Deposit.create(depositData);
     return deposit;
   }
 
@@ -62,22 +89,28 @@ export default class DepositService {
     session.startTransaction();
 
     try {
-      const userWallet = await Wallet.findOne({
-        ownerType: 'user',
-        ownerId: deposit.userId,
-      }).session(session);
-
-      if (!userWallet) throw new NotFoundError('User wallet not found');
-
-      // Credit user's wallet with deposit amount
-      userWallet.balance += deposit.amount;
-      await userWallet.save({ session });
-
+      // Handle user or company deposit approval
+      if (deposit.userId) {
+        const userWallet = await Wallet.findOne({
+          ownerType: 'user',
+          ownerId: deposit.userId,
+        }).session(session);
+        if (!userWallet) throw new NotFoundError('User wallet not found');
+        userWallet.balance += deposit.amount;
+        await userWallet.save({ session });
+      } else if (deposit.companyId) {
+        const companyWallet = await Wallet.findOne({
+          ownerType: 'company',
+          ownerId: deposit.companyId,
+        }).session(session);
+        if (!companyWallet) throw new NotFoundError('Company wallet not found');
+        companyWallet.balance += deposit.amount;
+        await companyWallet.save({ session });
+      }
       // Update deposit status
       deposit.status = 'approved';
       deposit.approvedAt = new Date();
       await deposit.save({ session });
-
       await session.commitTransaction();
       return deposit;
     } catch (error) {
