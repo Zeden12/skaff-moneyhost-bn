@@ -1,6 +1,6 @@
 import express from 'express';
 import WithdrawalController from '../controllers/withdrawal.controller';
-import { protect, isUser, isAdmin, isAgent } from '../middleware/auth.middleware';
+import { protect, isAdmin, isAgent } from '../middleware/auth.middleware';
 import { requireOTP } from '../middleware/otp.middleware';
 import {
   validateWithdrawal,
@@ -9,11 +9,10 @@ import {
 
 const router = express.Router();
 
-// User creates a withdrawal request
+// User or Company creates a withdrawal request
 router.post(
   '/',
   protect,
-  isUser,
   validateWithdrawal,
   requireOTP('withdrawal'),
   WithdrawalController.createWithdrawal

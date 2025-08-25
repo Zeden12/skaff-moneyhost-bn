@@ -5,34 +5,49 @@ import { ValidationError } from '../errors/validation.error';
 import { NotFoundError } from '../errors/notfound.error';
 import LogUtils from '../utils/log.utils';
 import User from '../models/user.model';
+import Company from '../models/company.model';
 
 export default class WithdrawalController {
   public static async createWithdrawal(req: Request, res: Response) {
     try {
       const userId = req.userId;
-      if (!userId) {
-        return res.status(401).json({ error: 'User not authenticated' });
+      const companyId = req.companyId;
+      
+      if (!userId && !companyId) {
+        return res.status(401).json({ error: 'User or Company not authenticated' });
       }
 
       const { agentUserId, amount } = req.body;
 
-      const withdrawal = await WithdrawalService.createWithdrawal({ userId, agentUserId, amount });
+      const withdrawal = await WithdrawalService.createWithdrawal({ 
+        userId, 
+        companyId, 
+        agentUserId, 
+        amount 
+      });
 
       // Log withdrawal creation
-      if (req.user) {
+      if (req.user || req.company) {
         try {
           // Get agent email from agentUserId
           const agent = await User.findById(agentUserId).select('email firstName lastName');
           const agentEmail = agent?.email || 'unknown';
 
+          const withdrawerEmail = req.user?.email || req.company?.email || 'unknown';
+          const withdrawerName = req.user 
+            ? `${req.user.firstName} ${req.user.lastName}` 
+            : req.company?.name || 'Unknown';
+
           await LogUtils.logWithdrawalCreation(
-            req.user.email,
+            withdrawerEmail,
             agentEmail,
             amount,
             (withdrawal as any)._id.toString(),
             {
               createdAt: new Date(),
               agentName: agent ? `${agent.firstName} ${agent.lastName}` : 'Unknown Agent',
+              withdrawerName,
+              withdrawerType: req.user ? 'user' : 'company',
               ipAddress: req.ip,
               userAgent: req.get('User-Agent'),
             }

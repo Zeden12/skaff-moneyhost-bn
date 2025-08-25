@@ -2,6 +2,7 @@ import Withdrawal, { IWithdrawal } from '../models/withdrawal.model';
 import Deposit from '../models/deposit.model';
 import User from '../models/user.model';
 import Agent from '../models/agent.model';
+import Company from '../models/company.model';
 import Wallet from '../models/wallet.model';
 import mongoose from 'mongoose';
 import { ForbiddenError } from '../errors/forbidden.error';
@@ -9,7 +10,8 @@ import { ValidationError } from '../errors/validation.error';
 import { NotFoundError } from '../errors/notfound.error';
 
 interface CreateWithdrawalInput {
-  userId: string;
+  userId?: string;
+  companyId?: string;
   agentUserId: string; // This is the User ID of the agent (not Agent table ID)
   amount: number;
 }
@@ -23,24 +25,51 @@ interface ApproveWithdrawalInput {
 export default class WithdrawalService {
   public static async createWithdrawal({
     userId,
+    companyId,
     agentUserId,
     amount,
   }: CreateWithdrawalInput): Promise<IWithdrawal> {
-    if (!userId || !agentUserId || !amount || amount <= 0) {
+    if ((!userId && !companyId) || !agentUserId || !amount || amount <= 0) {
       throw new ValidationError('Invalid withdrawal data');
     }
 
-    // Check if user has sufficient balance
-    const userWallet = await Wallet.findOne({
-      ownerType: 'user',
-      ownerId: userId,
-    });
-
-    if (!userWallet) {
-      throw new NotFoundError('User wallet not found');
+    if (userId && companyId) {
+      throw new ValidationError('Cannot have both userId and companyId');
     }
 
-    if (userWallet.balance < amount) {
+    // Check if withdrawer has sufficient balance
+    let wallet;
+    if (userId) {
+      wallet = await Wallet.findOne({
+        ownerType: 'user',
+        ownerId: userId,
+      });
+      if (!wallet) {
+        throw new NotFoundError('User wallet not found');
+      }
+      
+      // Verify user exists
+      const user = await User.findById(userId);
+      if (!user) {
+        throw new NotFoundError('User not found');
+      }
+    } else if (companyId) {
+      wallet = await Wallet.findOne({
+        ownerType: 'company',
+        ownerId: companyId,
+      });
+      if (!wallet) {
+        throw new NotFoundError('Company wallet not found');
+      }
+      
+      // Verify company exists
+      const company = await Company.findById(companyId);
+      if (!company) {
+        throw new NotFoundError('Company not found');
+      }
+    }
+
+    if (wallet!.balance < amount) {
       throw new ValidationError('Insufficient balance for withdrawal');
     }
 
@@ -50,13 +79,19 @@ export default class WithdrawalService {
       throw new NotFoundError('Agent not found or invalid role');
     }
 
-    const withdrawal = await Withdrawal.create({
-      userId,
+    const withdrawalData: any = {
       agentUserId,
       amount,
       status: 'pending',
-    });
+    };
 
+    if (userId) {
+      withdrawalData.userId = userId;
+    } else {
+      withdrawalData.companyId = companyId;
+    }
+
+    const withdrawal = await Withdrawal.create(withdrawalData);
     return withdrawal;
   }
 
@@ -106,24 +141,38 @@ export default class WithdrawalService {
     session.startTransaction();
 
     try {
-      // Find user's wallet
-      const userWallet = await Wallet.findOne({
-        ownerType: 'user',
-        ownerId: withdrawal.userId,
-      }).session(session);
-
-      if (!userWallet) {
-        throw new NotFoundError('User wallet not found');
+      // Find the appropriate wallet (user or company)
+      let wallet;
+      if (withdrawal.userId) {
+        wallet = await Wallet.findOne({
+          ownerType: 'user',
+          ownerId: withdrawal.userId,
+        }).session(session);
+        
+        if (!wallet) {
+          throw new NotFoundError('User wallet not found');
+        }
+      } else if (withdrawal.companyId) {
+        wallet = await Wallet.findOne({
+          ownerType: 'company',
+          ownerId: withdrawal.companyId,
+        }).session(session);
+        
+        if (!wallet) {
+          throw new NotFoundError('Company wallet not found');
+        }
+      } else {
+        throw new ValidationError('No valid withdrawer found');
       }
 
-      // Check if user still has sufficient balance
-      if (userWallet.balance < withdrawal.amount) {
+      // Check if withdrawer still has sufficient balance
+      if (wallet.balance < withdrawal.amount) {
         throw new ValidationError('Insufficient balance for withdrawal');
       }
 
-      // Deduct money from user's wallet (money is NOT added to agent)
-      userWallet.balance -= withdrawal.amount;
-      await userWallet.save({ session });
+      // Deduct money from withdrawer's wallet (money is NOT added to agent)
+      wallet.balance -= withdrawal.amount;
+      await wallet.save({ session });
 
       await session.commitTransaction();
     } catch (error) {
@@ -137,7 +186,7 @@ export default class WithdrawalService {
   public static async rejectWithdrawal(
     withdrawalId: string,
     rejectorId: string,
-    rejectorRole: 'user' | 'agent'
+    rejectorRole: 'user' | 'company' | 'agent'
   ): Promise<IWithdrawal> {
     const withdrawal = await Withdrawal.findById(withdrawalId);
     if (!withdrawal) {
@@ -150,7 +199,11 @@ export default class WithdrawalService {
         throw new ForbiddenError('Not authorized to reject this withdrawal');
       }
     } else if (rejectorRole === 'user') {
-      if (!withdrawal.userId.equals(rejectorId)) {
+      if (!withdrawal.userId || !withdrawal.userId.equals(rejectorId)) {
+        throw new ForbiddenError('Not authorized to reject this withdrawal');
+      }
+    } else if (rejectorRole === 'company') {
+      if (!withdrawal.companyId || !withdrawal.companyId.equals(rejectorId)) {
         throw new ForbiddenError('Not authorized to reject this withdrawal');
       }
     } else {
