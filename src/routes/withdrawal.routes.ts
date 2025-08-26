@@ -44,6 +44,13 @@ router.get('/user', protect, WithdrawalController.getUserWithdrawals);
 
 // Get agent's withdrawals
 router.get('/agent', protect, isAgent, WithdrawalController.getAgentWithdrawals);
+// Get pending withdrawals for logged-in agent
+router.get(
+  '/agent/pending',
+  protect,
+  isAgent,
+  WithdrawalController.getAgentPendingWithdrawals
+);
 
 // Get all agents for frontend dropdowns
 router.get('/agents', protect, WithdrawalController.getAllAgents);

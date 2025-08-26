@@ -271,6 +271,35 @@ export default class WithdrawalService {
     };
   }
 
+  /**
+   * Get pending withdrawals for a specific agent (status: admin_approved)
+   */
+  public static async getAgentPendingWithdrawals(
+    agentUserId: string,
+    page: number = 1,
+    limit: number = 10
+  ): Promise<{ success: boolean; data: IWithdrawal[]; page: number; limit: number; totalPages: number; total: number }> {
+    const skip = (page - 1) * limit;
+    const query = { agentUserId, status: 'admin_approved' };
+    const [withdrawals, total] = await Promise.all([
+      Withdrawal.find(query)
+        .populate('userId', 'firstName lastName email')
+        .populate('companyId', 'name')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit),
+      Withdrawal.countDocuments(query),
+    ]);
+    return {
+      success: true,
+      data: withdrawals,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+      total,
+    };
+  }
+
   // Helper method to get agent business info by User ID
   public static async getAgentBusinessInfo(agentUserId: string) {
     const agentInfo = await Agent.findOne({ user: agentUserId });

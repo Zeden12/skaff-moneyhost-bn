@@ -126,4 +126,22 @@ export default class DepositService {
     const agentInfo = await Agent.findOne({ user: agentUserId });
     return agentInfo;
   }
+  /**
+   * Get pending deposits for a specific agent
+   */
+  public static async getAgentPendingDeposits(
+    agentUserId: string,
+    page: number = 1,
+    limit: number = 10
+  ): Promise<{ deposits: IDeposit[]; total: number; page: number; totalPages: number }> {
+    const skip = (page - 1) * limit;
+    const query = { agentUserId, status: 'pending' };
+    const deposits = await Deposit.find(query)
+      .populate('userId companyId agentUserId')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit);
+    const total = await Deposit.countDocuments(query);
+    return { deposits, total, page, totalPages: Math.ceil(total / limit) };
+  }
 }

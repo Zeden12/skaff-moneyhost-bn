@@ -148,4 +148,23 @@ export default class DepositController {
       return res.status(500).json({ error: 'Internal server error' });
     }
   }
+
+    /**
+   * Get pending deposits for the authenticated agent
+   */
+  public static async getAgentPendingDeposits(req: Request, res: Response) {
+    try {
+      const agentId = req.userId;
+      if (!agentId) {
+        return res.status(401).json({ success: false, message: 'Agent not authenticated' });
+      }
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 10;
+      const result = await DepositService.getAgentPendingDeposits(agentId, page, limit);
+      res.status(200).json({ success: true, data: result, message: 'Pending deposits retrieved successfully' });
+    } catch (error) {
+      console.error('Error getting pending deposits:', error);
+      res.status(500).json({ success: false, message: 'Internal server error' });
+    }
+  }
 }

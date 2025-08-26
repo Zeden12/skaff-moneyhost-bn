@@ -318,6 +318,25 @@ export default class WithdrawalController {
     }
   }
 
+  /**
+   * Get pending withdrawals for the authenticated agent
+   */
+  public static async getAgentPendingWithdrawals(req: Request, res: Response) {
+    try {
+      const agentId = req.userId;
+      if (!agentId) {
+        return res.status(401).json({ success: false, message: 'Agent not authenticated' });
+      }
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 10;
+      const result = await WithdrawalService.getAgentPendingWithdrawals(agentId, page, limit);
+      return res.status(200).json({ success: true, data: result, message: 'Pending withdrawals retrieved successfully' });
+    } catch (error) {
+      console.error('Error getting pending withdrawals:', error);
+      return res.status(500).json({ success: false, message: 'Internal server error' });
+    }
+  }
+
   // Helper endpoint to get all agents for frontend dropdowns
   public static async getAllAgents(req: Request, res: Response) {
     try {
