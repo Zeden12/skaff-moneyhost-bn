@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import OTP, { IOTP } from '../models/otp.model';
 import User from '../models/user.model';
+import Company from '../models/company.model';
 import emailService from '../utils/email.utils';
 
 export class OTPService {
@@ -15,7 +16,8 @@ export class OTPService {
    * Create and send OTP for a specific purpose
    */
   static async createAndSendOTP(
-    userId: string,
+    entityId: string,
+    entityType: 'user' | 'company',
     purpose:
       | 'withdrawal'
       | 'transfer'
@@ -26,19 +28,43 @@ export class OTPService {
       | 'vip-transfer'
   ): Promise<{ success: boolean; message: string; otpId?: string }> {
     try {
-      // Get user details
-      const user = await User.findById(userId);
-      if (!user) {
-        return { success: false, message: 'User not found' };
+      // Get entity details (user or company)
+      let entity;
+      let email: string;
+      let name: string;
+
+      if (entityType === 'user') {
+        entity = await User.findById(entityId);
+        if (!entity) {
+          return { success: false, message: 'User not found' };
+        }
+        email = entity.email;
+        name = `${entity.firstName} ${entity.lastName}`;
+      } else if (entityType === 'company') {
+        entity = await Company.findById(entityId);
+        if (!entity) {
+          return { success: false, message: 'Company not found' };
+        }
+        email = entity.email;
+        name = entity.name;
+      } else {
+        return { success: false, message: 'Invalid entity type' };
       }
 
-      // Check if there's an existing unverified OTP for this user and purpose
-      const existingOTP = await OTP.findOne({
-        userId,
+      // Check if there's an existing unverified OTP for this entity and purpose
+      const query: any = {
         purpose,
         verified: false,
         expiresAt: { $gt: new Date() },
-      });
+      };
+
+      if (entityType === 'user') {
+        query.userId = entityId;
+      } else {
+        query.companyId = entityId;
+      }
+
+      const existingOTP = await OTP.findOne(query);
 
       if (existingOTP) {
         // If OTP was created less than 2 minutes ago, don't send new one
@@ -46,7 +72,7 @@ export class OTPService {
         if (timeSinceCreation < 2 * 60 * 1000) {
           return {
             success: false,
-            message: 'Please wait before requesting a new OTP',
+            message: 'Please wait 2 minutes before requesting a new OTP',
           };
         }
 
@@ -56,23 +82,28 @@ export class OTPService {
 
       // Generate new OTP
       const otpCode = this.generateOTP();
-      // Save OTP record to DB
-      await OTP.create({
-        userId,
-        email: user.email,
+      
+      // Prepare OTP data
+      const otpData: any = {
+        email,
         otp: otpCode,
         purpose,
-      });
+      };
+
+      if (entityType === 'user') {
+        otpData.userId = entityId;
+      } else {
+        otpData.companyId = entityId;
+      }
+
+      // Save OTP record to DB
+      await OTP.create(otpData);
 
       // Send OTP via email
       const subject = this.getEmailSubject(purpose);
-      const emailContent = this.getEmailContent(
-        otpCode,
-        purpose,
-        `${user.firstName} ${user.lastName}`
-      );
+      const emailContent = this.getEmailContent(otpCode, purpose, name);
 
-      await emailService.sendEmail({ to: user.email, subject, html: emailContent });
+      await emailService.sendEmail({ to: email, subject, html: emailContent });
 
       return {
         success: true,
@@ -88,7 +119,8 @@ export class OTPService {
    * Verify OTP
    */
   static async verifyOTP(
-    userId: string,
+    entityId: string,
+    entityType: 'user' | 'company',
     otpCode: string,
     purpose:
       | 'withdrawal'
@@ -101,12 +133,19 @@ export class OTPService {
   ): Promise<{ success: boolean; message: string; otpData?: IOTP }> {
     try {
       // Find the OTP record
-      const otpRecord = await OTP.findOne({
-        userId,
+      const query: any = {
         purpose,
         verified: false,
         expiresAt: { $gt: new Date() },
-      });
+      };
+
+      if (entityType === 'user') {
+        query.userId = entityId;
+      } else {
+        query.companyId = entityId;
+      }
+
+      const otpRecord = await OTP.findOne(query);
 
       if (!otpRecord) {
         return { success: false, message: 'Invalid or expired OTP' };
@@ -146,7 +185,8 @@ export class OTPService {
    * Check if OTP was recently verified for a specific purpose
    */
   static async isOTPRecentlyVerified(
-    userId: string,
+    entityId: string,
+    entityType: 'user' | 'company',
     purpose:
       | 'withdrawal'
       | 'transfer'
@@ -159,12 +199,19 @@ export class OTPService {
   ): Promise<boolean> {
     try {
       const recentTime = new Date(Date.now() - withinMinutes * 60 * 1000);
-      const recentOTP = await OTP.findOne({
-        userId,
+      const query: any = {
         purpose,
         verified: true,
         updatedAt: { $gte: recentTime },
-      });
+      };
+
+      if (entityType === 'user') {
+        query.userId = entityId;
+      } else {
+        query.companyId = entityId;
+      }
+
+      const recentOTP = await OTP.findOne(query);
 
       return !!recentOTP;
     } catch (error) {

@@ -1,7 +1,8 @@
 import mongoose, { Document, Schema } from 'mongoose';
 
 export interface IOTP extends Document {
-  userId: mongoose.Types.ObjectId;
+  userId?: mongoose.Types.ObjectId;
+  companyId?: mongoose.Types.ObjectId;
   email: string;
   otp: string;
   purpose:
@@ -31,7 +32,10 @@ const OTPSchema = new Schema<IOTP>(
     userId: {
       type: Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
+    },
+    companyId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Company',
     },
     email: {
       type: String,
@@ -89,6 +93,17 @@ OTPSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 // Index for efficient queries
 OTPSchema.index({ userId: 1, purpose: 1, verified: 1 });
+OTPSchema.index({ companyId: 1, purpose: 1, verified: 1 });
 OTPSchema.index({ email: 1, otp: 1 });
+
+// Add validation to ensure either userId or companyId is provided
+OTPSchema.pre('save', function() {
+  if (!this.userId && !this.companyId) {
+    throw new Error('Either userId or companyId must be provided');
+  }
+  if (this.userId && this.companyId) {
+    throw new Error('Cannot have both userId and companyId');
+  }
+});
 
 export default mongoose.model<IOTP>('OTP', OTPSchema);
