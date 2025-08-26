@@ -336,6 +336,20 @@ export default class WithdrawalController {
       return res.status(500).json({ success: false, message: 'Internal server error' });
     }
   }
+  /**
+   * Admin endpoint to get pending withdrawals for admin approval
+   */
+  public static async getAdminPendingWithdrawals(req: Request, res: Response) {
+    try {
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 10;
+      const result = await WithdrawalService.getAdminPendingWithdrawals(page, limit);
+      return res.status(200).json({ success: true, data: result, message: 'Pending withdrawals for admin retrieved successfully' });
+    } catch (error) {
+      console.error('Error getting admin pending withdrawals:', error);
+      return res.status(500).json({ success: false, message: 'Internal server error' });
+    }
+  }
 
   // Helper endpoint to get all agents for frontend dropdowns
   public static async getAllAgents(req: Request, res: Response) {

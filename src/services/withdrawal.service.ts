@@ -299,6 +299,47 @@ export default class WithdrawalService {
       total,
     };
   }
+  /**
+   * Admin endpoint to get pending withdrawals for admin approval
+   */
+  public static async getAdminPendingWithdrawals(
+    page: number = 1,
+    limit: number = 10
+  ): Promise<{ success: boolean; data: any[]; page: number; limit: number; totalPages: number; total: number }> {
+    const skip = (page - 1) * limit;
+    const query = { status: 'pending' };
+    const [withdrawals, total] = await Promise.all([
+      Withdrawal.find(query)
+        .populate('userId', 'firstName lastName email')
+        .populate('companyId', 'name email')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit),
+      Withdrawal.countDocuments(query),
+    ]);
+    // Enrich with agent user info and branch details
+    const enriched = await Promise.all(
+      withdrawals.map(async (w) => {
+        const agentUser = await User.findById(w.agentUserId).select('firstName lastName email');
+        const agentInfo = await Agent.findOne({ user: w.agentUserId }).select('branchName location');
+        return {
+          ...w.toObject(),
+          agentName: agentUser ? `${agentUser.firstName} ${agentUser.lastName}` : undefined,
+          agentEmail: agentUser?.email,
+          agentBranch: agentInfo?.branchName,
+          agentLocation: agentInfo?.location,
+        };
+      })
+    );
+    return {
+      success: true,
+      data: enriched,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+      total,
+    };
+  }
 
   // Helper method to get agent business info by User ID
   public static async getAgentBusinessInfo(agentUserId: string) {

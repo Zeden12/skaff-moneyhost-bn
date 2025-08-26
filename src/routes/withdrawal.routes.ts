@@ -54,6 +54,13 @@ router.get(
 
 // Get all agents for frontend dropdowns
 router.get('/agents', protect, WithdrawalController.getAllAgents);
+// Admin endpoint to list all withdrawals pending admin approval
+router.get(
+  '/admin/pending',
+  protect,
+  isAdmin,
+  WithdrawalController.getAdminPendingWithdrawals
+);
 
 // Admin endpoint to get agent's deposits and withdrawals within a timeframe
 router.get(
