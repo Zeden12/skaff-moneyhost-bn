@@ -10,7 +10,12 @@ router.use(protect);
 
 // User wallet routes
 router.get('/my-wallet', WalletController.getWalletInfo);
+router.get('/my-wallet/overview', WalletController.getWalletOverview);
 router.get('/my-transactions', WalletController.getWalletTransactions);
+
+// Company wallet overview
+ // Company wallet overview via authenticated company
+ router.get('/my-wallet/overview', WalletController.getWalletOverview);
 
 // Admin routes for wallet management
 router.post(

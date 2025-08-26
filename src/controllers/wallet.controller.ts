@@ -408,4 +408,27 @@ export class WalletController {
       });
     }
   }
+
+  /**
+   * Get logged-in wallet overview for user or company
+   */
+  static async getWalletOverview(req: Request, res: Response): Promise<void> {
+    try {
+      const ownerType: 'user' | 'company' = req.companyId ? 'company' : 'user';
+      const ownerIdStr = req.companyId || req.userId;
+      if (!ownerIdStr) {
+        res.status(401).json({ success: false, message: 'Authentication required' });
+        return;
+      }
+      const overview = await WalletService.getWalletOverview(
+        ownerType,
+        new mongoose.Types.ObjectId(ownerIdStr)
+      );
+      res.status(200).json({ success: true, message: 'Wallet overview retrieved', data: overview });
+    } catch (error) {
+      res.status(500).json({ success: false, message: 'Internal server error' });
+    }
+  }
+
+  // ...existing methods (addFundsToUser, addFundsToCompany, etc.)
 }

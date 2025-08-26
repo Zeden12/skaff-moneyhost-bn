@@ -5,6 +5,9 @@ import { ValidationError } from '../errors/validation.error';
 import { NotFoundError } from '../errors/notfound.error';
 import { ForbiddenError } from '../errors/forbidden.error';
 import mongoose from 'mongoose';
+import Deposit from '../models/deposit.model';
+import Withdrawal from '../models/withdrawal.model';
+import Company from '../models/company.model';
 
 export class WalletService {
   /**
@@ -451,5 +454,41 @@ export class WalletService {
       pendingInvestments,
       maturedInvestments,
     };
+  }
+
+  /**
+   * Get wallet overview summary
+   */
+  static async getWalletOverview(
+    ownerType: 'user' | 'company',
+    ownerId: mongoose.Types.ObjectId
+  ): Promise<any> {
+    const wallet = await this.getOrCreateWallet(ownerType, ownerId);
+    // Sum approved deposits
+    const ownerField = ownerType === 'user' ? 'userId' : 'companyId';
+    const depositAgg = await Deposit.aggregate([
+      { $match: { [ownerField]: ownerId, status: 'approved' } },
+      { $group: { _id: null, total: { $sum: '$amount' } } }
+    ]);
+    const totalDeposited = depositAgg[0]?.total || 0;
+    // Sum completed withdrawals
+    const withdrawalAgg = await Withdrawal.aggregate([
+      { $match: { [ownerField]: ownerId, status: 'completed' } },
+      { $group: { _id: null, total: { $sum: '$amount' } } }
+    ]);
+    const totalWithdrawn = withdrawalAgg[0]?.total || 0;
+    // Base overview
+    const overview: any = {
+      availableBalance: wallet.balance,
+      totalDeposited,
+      totalWithdrawn,
+      lastUpdated: wallet.updatedAt
+    };
+    // Include total savings for companies from Company.savingsBalance
+    if (ownerType === 'company') {
+      const company = await Company.findById(ownerId).select('savingsBalance');
+      overview.totalSavings = company?.savingsBalance || 0;
+    }
+    return overview;
   }
 }
