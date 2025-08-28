@@ -460,4 +460,35 @@ export class WalletController {
       });
     }
   }
+
+  /**
+   * Get user shares statistics
+   */
+  static async getUserSharesStats(req: Request, res: Response): Promise<void> {
+    try {
+      if (!req.user || !req.userId) {
+        res.status(401).json({
+          success: false,
+          message: 'Authentication required',
+        });
+        return;
+      }
+
+      const stats = await WalletService.getUserSharesStats(
+        new mongoose.Types.ObjectId(req.userId)
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Shares statistics retrieved successfully',
+        data: stats,
+      });
+    } catch (error) {
+      console.error('Get shares stats error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+      });
+    }
+  }
 }

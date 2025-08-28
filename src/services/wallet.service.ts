@@ -523,4 +523,40 @@ export class WalletService {
       totalSharesOwned,
     };
   }
+
+  /**
+   * Get user shares statistics
+   */
+  static async getUserSharesStats(userId: mongoose.Types.ObjectId): Promise<{
+    totalSharesOwned: number;
+    totalInvested: number;
+    interestEarned: number;
+  }> {
+    // Get total shares owned from active investments
+    const shareAgg = await UserInvestment.aggregate([
+      { $match: { userId, status: 'active' } },
+      { $group: { _id: null, totalShares: { $sum: '$sharesOwned' } } }
+    ]);
+    const totalSharesOwned = shareAgg[0]?.totalShares || 0;
+
+    // Get total invested amount from all investments (active)
+    const investedAgg = await UserInvestment.aggregate([
+      { $match: { userId, status: 'active' } },
+      { $group: { _id: null, totalInvested: { $sum: '$totalInvested' } } }
+    ]);
+    const totalInvested = investedAgg[0]?.totalInvested || 0;
+
+    // Get total interest earned from payout history
+    const interestAgg = await UserInvestment.aggregate([
+      { $match: { userId } },
+      { $group: { _id: null, totalInterest: { $sum: '$totalInterestPaid' } } }
+    ]);
+    const interestEarned = interestAgg[0]?.totalInterest || 0;
+
+    return {
+      totalSharesOwned,
+      totalInvested,
+      interestEarned,
+    };
+  }
 }
