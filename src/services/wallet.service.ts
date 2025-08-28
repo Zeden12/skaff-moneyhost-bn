@@ -559,4 +559,72 @@ export class WalletService {
       interestEarned,
     };
   }
+
+  /**
+   * Get user recent activity (last 5 transactions)
+   */
+  static async getUserRecentActivity(userId: mongoose.Types.ObjectId): Promise<{
+    type: string;
+    description: string;
+    amount: string;
+    date: string;
+  }[]> {
+    // Get last 5 completed transactions where user is sender or receiver
+    const transactions = await Transaction.find({
+      $or: [
+        { senderUserId: userId },
+        { receiverUserId: userId }
+      ],
+      status: 'completed'
+    })
+    .sort({ completedAt: -1 })
+    .limit(5)
+    .lean();
+
+    return transactions.map(tx => {
+      // Determine if user is sender or receiver
+      const isReceiver = tx.receiverUserId.toString() === userId.toString();
+      
+      // Map transaction type to display type
+      let type = 'Transfer';
+      switch (tx.transactionType) {
+        case 'investment':
+          type = 'Invest';
+          break;
+        case 'interest_payout':
+          type = 'Interest';
+          break;
+        case 'payout':
+        case 'capital_withdrawal':
+          type = 'Withdraw';
+          break;
+        default:
+          type = 'Transfer';
+      }
+
+      // Format amount with + or - prefix
+      const amountPrefix = isReceiver ? '+' : '-';
+      const formattedAmount = `${amountPrefix}${tx.amount.toLocaleString()} RWF`;
+
+      // Format date
+      const formattedDate = tx.completedAt 
+        ? new Date(tx.completedAt).toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: '2-digit', 
+            day: '2-digit'
+          })
+        : new Date(tx.createdAt).toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+          });
+
+      return {
+        type,
+        description: tx.description || `${type} transaction`,
+        amount: formattedAmount,
+        date: formattedDate
+      };
+    });
+  }
 }

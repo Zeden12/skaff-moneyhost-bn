@@ -14,6 +14,7 @@ router.get('/my-wallet/overview', WalletController.getWalletOverview);
 router.get('/my-transactions', WalletController.getWalletTransactions);
 router.get('/dashboard-stats', WalletController.getUserDashboardStats);
 router.get('/shares-stats', WalletController.getUserSharesStats);
+router.get('/recent-activity', WalletController.getUserRecentActivity);
 
 // Company wallet overview
  // Company wallet overview via authenticated company

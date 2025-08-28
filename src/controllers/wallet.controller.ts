@@ -491,4 +491,35 @@ export class WalletController {
       });
     }
   }
+
+  /**
+   * Get user recent activity
+   */
+  static async getUserRecentActivity(req: Request, res: Response): Promise<void> {
+    try {
+      if (!req.user || !req.userId) {
+        res.status(401).json({
+          success: false,
+          message: 'Authentication required',
+        });
+        return;
+      }
+
+      const activities = await WalletService.getUserRecentActivity(
+        new mongoose.Types.ObjectId(req.userId)
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Recent activity retrieved successfully',
+        data: activities,
+      });
+    } catch (error) {
+      console.error('Get recent activity error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+      });
+    }
+  }
 }
