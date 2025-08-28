@@ -430,5 +430,34 @@ export class WalletController {
     }
   }
 
-  // ...existing methods (addFundsToUser, addFundsToCompany, etc.)
+  /**
+   * Get user dashboard statistics
+   */
+  static async getUserDashboardStats(req: Request, res: Response): Promise<void> {
+    try {
+      if (!req.user || !req.userId) {
+        res.status(401).json({
+          success: false,
+          message: 'Authentication required',
+        });
+        return;
+      }
+
+      const stats = await WalletService.getUserDashboardStats(
+        new mongoose.Types.ObjectId(req.userId)
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Dashboard statistics retrieved successfully',
+        data: stats,
+      });
+    } catch (error) {
+      console.error('Get dashboard stats error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+      });
+    }
+  }
 }
