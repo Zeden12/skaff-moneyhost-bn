@@ -627,4 +627,75 @@ export class WalletService {
       };
     });
   }
+
+  /**
+   * Get user active investments
+   */
+  static async getUserActiveInvestments(userId: mongoose.Types.ObjectId): Promise<{
+    company: string;
+    shares: number;
+    price: number;
+    nextPayout: string;
+  }[]> {
+    const investments = await UserInvestment.find({ 
+      userId, 
+      status: 'active' 
+    })
+    .populate('companyId', 'name')
+    .sort({ createdAt: -1 })
+    .limit(5)
+    .lean();
+
+    return investments.map(inv => ({
+      company: (inv.companyId as any)?.name || 'Unknown Company',
+      shares: inv.sharesOwned,
+      price: inv.sharePrice,
+      nextPayout: inv.nextMaturityDate 
+        ? inv.nextMaturityDate.toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'short',
+            day: '2-digit'
+          })
+        : 'TBD'
+    }));
+  }
+
+  /**
+   * Get user upcoming payouts
+   */
+  static async getUserUpcomingPayouts(userId: mongoose.Types.ObjectId): Promise<{
+    investment: string;
+    amount: number;
+    date: string;
+  }[]> {
+    // Get active investments with upcoming payout dates
+    const investments = await UserInvestment.find({ 
+      userId, 
+      status: 'active',
+      nextMaturityDate: { $exists: true, $ne: null, $gte: new Date() } // Only future payouts with valid dates
+    })
+    .populate('companyId', 'name')
+    .sort({ nextMaturityDate: 1 }) // Earliest first
+    .limit(5)
+    .lean();
+
+    return investments.map(inv => {
+      // Calculate interest amount for this period
+      const durationInMonths = inv.investmentDuration;
+      const monthlyRate = inv.interestRate / 100 / 12;
+      const interestAmount = inv.totalInvested * monthlyRate * durationInMonths;
+
+      return {
+        investment: `${(inv.companyId as any)?.name || 'Unknown'} (${inv.investmentDuration}m)`,
+        amount: Math.round(interestAmount),
+        date: inv.nextMaturityDate 
+          ? inv.nextMaturityDate.toLocaleDateString('en-US', {
+              year: 'numeric',
+              month: 'short',
+              day: '2-digit'
+            })
+          : 'TBD'
+      };
+    });
+  }
 }

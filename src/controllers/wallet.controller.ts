@@ -522,4 +522,66 @@ export class WalletController {
       });
     }
   }
+
+  /**
+   * Get user active investments
+   */
+  static async getUserActiveInvestments(req: Request, res: Response): Promise<void> {
+    try {
+      if (!req.user || !req.userId) {
+        res.status(401).json({
+          success: false,
+          message: 'Authentication required',
+        });
+        return;
+      }
+
+      const investments = await WalletService.getUserActiveInvestments(
+        new mongoose.Types.ObjectId(req.userId)
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Active investments retrieved successfully',
+        data: investments,
+      });
+    } catch (error) {
+      console.error('Get active investments error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+      });
+    }
+  }
+
+  /**
+   * Get user upcoming payouts
+   */
+  static async getUserUpcomingPayouts(req: Request, res: Response): Promise<void> {
+    try {
+      if (!req.user || !req.userId) {
+        res.status(401).json({
+          success: false,
+          message: 'Authentication required',
+        });
+        return;
+      }
+
+      const payouts = await WalletService.getUserUpcomingPayouts(
+        new mongoose.Types.ObjectId(req.userId)
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Upcoming payouts retrieved successfully',
+        data: payouts,
+      });
+    } catch (error) {
+      console.error('Get upcoming payouts error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+      });
+    }
+  }
 }
