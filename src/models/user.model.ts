@@ -15,6 +15,8 @@ export interface IUser extends Document {
   isEmailVerified: boolean;
   emailVerificationToken?: string;
   emailVerificationTokenExpires?: Date;
+  verificationStatus?: 'pending' | 'verified' | 'rejected';
+  rejectionReason?: string;
   isBanned: boolean;
   resetPasswordToken?: string;
   resetPasswordExpires?: Date;
@@ -37,6 +39,8 @@ const UserSchema = new Schema(
     isEmailVerified: { type: Boolean, default: false },
     emailVerificationToken: String,
     emailVerificationTokenExpires: Date,
+    verificationStatus: { type: String, enum: ['pending', 'verified', 'rejected'], default: 'pending' },
+    rejectionReason: String,
     isBanned: { type: Boolean, default: false },
     resetPasswordToken: String,
     resetPasswordExpires: Date,

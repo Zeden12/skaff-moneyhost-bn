@@ -72,11 +72,28 @@ export default class UserService {
     return user;
   }
 
+  public static async rejectUserById(userId: string, reason?: string) {
+    const user = await User.findByIdAndUpdate(
+      userId, 
+      { 
+        isVerified: false,
+        verificationStatus: 'rejected',
+        rejectionReason: reason 
+      }, 
+      { new: true }
+    );
+    if (user) {
+      // Send rejection email
+      await emailService.sendUserRejectionEmail(user.email, user.firstName, reason);
+    }
+    return user;
+  }
+
   public static async getAllPendingUsers(page: number, limit: number) {
     const skip = (page - 1) * limit;
     const [users, total] = await Promise.all([
-      User.find({ role: 'user', isVerified: false }).skip(skip).limit(limit),
-      User.countDocuments({ role: 'user', isVerified: false }),
+      User.find({ role: 'user', isVerified: false, verificationStatus: { $ne: 'rejected' } }).skip(skip).limit(limit),
+      User.countDocuments({ role: 'user', isVerified: false, verificationStatus: { $ne: 'rejected' } }),
     ]);
     return {
       success: true,

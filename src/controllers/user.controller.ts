@@ -159,6 +159,18 @@ export default class UserController {
     }
   }
 
+  public static async rejectUser(req: Request, res: Response): Promise<void> {
+    try {
+      const userId = req.params.id;
+      const { reason } = req.body;
+      const rejectedUser = await UserService.rejectUserById(userId, reason);
+
+      res.status(200).json({ success: true, message: 'User rejected successfully' });
+    } catch (error) {
+      res.status(500).json({ success: false, error: 'Failed to reject user' });
+    }
+  }
+
   public static async getAllPendingUsers(req: Request, res: Response): Promise<void> {
     try {
       const page = parseInt(req.query.page as string) || 1;
