@@ -22,16 +22,26 @@ export const requireOTP = (
   return async (req: OTPRequest, res: Response, next: NextFunction) => {
     try {
       const userId = req.userId;
+      const companyId = req.companyId;
 
-      if (!userId) {
+      if (!userId && !companyId) {
         return res.status(401).json({
           success: false,
-          message: 'User not authenticated',
+          message: 'User or Company not authenticated',
         });
       }
 
+      // Determine entity type and ID
+      const entityType = userId ? 'user' : 'company';
+      const entityId = userId || companyId!;
+
       // Check if OTP was recently verified for this purpose
-      const isRecentlyVerified = await OTPService.isOTPRecentlyVerified(userId, purpose, 5);
+      const isRecentlyVerified = await OTPService.isOTPRecentlyVerified(
+        entityId, 
+        entityType, 
+        purpose, 
+        5
+      );
 
       if (!isRecentlyVerified) {
         return res.status(403).json({

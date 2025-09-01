@@ -10,7 +10,17 @@ router.use(protect);
 
 // User wallet routes
 router.get('/my-wallet', WalletController.getWalletInfo);
+router.get('/my-wallet/overview', WalletController.getWalletOverview);
 router.get('/my-transactions', WalletController.getWalletTransactions);
+router.get('/dashboard-stats', WalletController.getUserDashboardStats);
+router.get('/shares-stats', WalletController.getUserSharesStats);
+router.get('/recent-activity', WalletController.getUserRecentActivity);
+router.get('/active-investments', WalletController.getUserActiveInvestments);
+router.get('/upcoming-payouts', WalletController.getUserUpcomingPayouts);
+
+// Company wallet overview
+ // Company wallet overview via authenticated company
+ router.get('/my-wallet/overview', WalletController.getWalletOverview);
 
 // Admin routes for wallet management
 router.post(

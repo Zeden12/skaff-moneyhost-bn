@@ -1,6 +1,6 @@
 import express from 'express';
 import WithdrawalController from '../controllers/withdrawal.controller';
-import { protect, isUser, isAdmin, isAgent } from '../middleware/auth.middleware';
+import { protect, isAdmin, isAgent } from '../middleware/auth.middleware';
 import { requireOTP } from '../middleware/otp.middleware';
 import {
   validateWithdrawal,
@@ -9,11 +9,10 @@ import {
 
 const router = express.Router();
 
-// User creates a withdrawal request
+// User or Company creates a withdrawal request
 router.post(
   '/',
   protect,
-  isUser,
   validateWithdrawal,
   requireOTP('withdrawal'),
   WithdrawalController.createWithdrawal
@@ -45,9 +44,23 @@ router.get('/user', protect, WithdrawalController.getUserWithdrawals);
 
 // Get agent's withdrawals
 router.get('/agent', protect, isAgent, WithdrawalController.getAgentWithdrawals);
+// Get pending withdrawals for logged-in agent
+router.get(
+  '/agent/pending',
+  protect,
+  isAgent,
+  WithdrawalController.getAgentPendingWithdrawals
+);
 
 // Get all agents for frontend dropdowns
 router.get('/agents', protect, WithdrawalController.getAllAgents);
+// Admin endpoint to list all withdrawals pending admin approval
+router.get(
+  '/admin/pending',
+  protect,
+  isAdmin,
+  WithdrawalController.getAdminPendingWithdrawals
+);
 
 // Admin endpoint to get agent's deposits and withdrawals within a timeframe
 router.get(

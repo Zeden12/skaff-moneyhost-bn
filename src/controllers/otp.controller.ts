@@ -23,11 +23,12 @@ export class OTPController {
     try {
       const { purpose } = req.body;
       const userId = req.userId;
+      const companyId = req.companyId;
 
-      if (!userId) {
+      if (!userId && !companyId) {
         res.status(401).json({
           success: false,
-          message: 'User not authenticated',
+          message: 'User or Company not authenticated',
         });
         return;
       }
@@ -50,16 +51,27 @@ export class OTPController {
         return;
       }
 
-      const result = await OTPService.createAndSendOTP(userId, purpose);
+      // Determine entity type and ID
+      const entityType = userId ? 'user' : 'company';
+      const entityId = userId || companyId!;
+
+      const result = await OTPService.createAndSendOTP(entityId, entityType, purpose);
 
       if (result.success) {
+        const entity = req.user || req.company;
+        const email = entity?.email || '';
+        const role = req.user?.role || 'company';
+        const name = req.user 
+          ? `${req.user.firstName} ${req.user.lastName}` 
+          : req.company?.name || '';
+
         await LogUtils.logAction(
           'OTP Generated',
-          req.user?.email || '',
-          OTPController.mapRoleForLogging(req.user?.role || 'user'),
-          req.user?.email || '',
-          OTPController.mapRoleForLogging(req.user?.role || 'user'),
-          `${req.user?.firstName || ''} ${req.user?.lastName || ''}`,
+          email,
+          OTPController.mapRoleForLogging(role),
+          email,
+          OTPController.mapRoleForLogging(role),
+          name,
           `OTP generated for ${purpose}`
         );
 
@@ -90,11 +102,12 @@ export class OTPController {
     try {
       const { otp, purpose } = req.body;
       const userId = req.userId;
+      const companyId = req.companyId;
 
-      if (!userId) {
+      if (!userId && !companyId) {
         res.status(401).json({
           success: false,
-          message: 'User not authenticated',
+          message: 'User or Company not authenticated',
         });
         return;
       }
@@ -107,16 +120,27 @@ export class OTPController {
         return;
       }
 
-      const result = await OTPService.verifyOTP(userId, otp, purpose);
+      // Determine entity type and ID
+      const entityType = userId ? 'user' : 'company';
+      const entityId = userId || companyId!;
+
+      const result = await OTPService.verifyOTP(entityId, entityType, otp, purpose);
 
       if (result.success) {
+        const entity = req.user || req.company;
+        const email = entity?.email || '';
+        const role = req.user?.role || 'company';
+        const name = req.user 
+          ? `${req.user.firstName} ${req.user.lastName}` 
+          : req.company?.name || '';
+
         await LogUtils.logAction(
           'OTP Verified',
-          req.user?.email || '',
-          OTPController.mapRoleForLogging(req.user?.role || 'user'),
-          req.user?.email || '',
-          OTPController.mapRoleForLogging(req.user?.role || 'user'),
-          `${req.user?.firstName || ''} ${req.user?.lastName || ''}`,
+          email,
+          OTPController.mapRoleForLogging(role),
+          email,
+          OTPController.mapRoleForLogging(role),
+          name,
           `OTP verified for ${purpose}`,
           { purpose, otpId: result.otpData?._id }
         );
@@ -130,13 +154,20 @@ export class OTPController {
           },
         });
       } else {
+        const entity = req.user || req.company;
+        const email = entity?.email || '';
+        const role = req.user?.role || 'company';
+        const name = req.user 
+          ? `${req.user.firstName} ${req.user.lastName}` 
+          : req.company?.name || '';
+
         await LogUtils.logAction(
           'OTP Verification Failed',
-          req.user?.email || '',
-          OTPController.mapRoleForLogging(req.user?.role || 'user'),
-          req.user?.email || '',
-          OTPController.mapRoleForLogging(req.user?.role || 'user'),
-          `${req.user?.firstName || ''} ${req.user?.lastName || ''}`,
+          email,
+          OTPController.mapRoleForLogging(role),
+          email,
+          OTPController.mapRoleForLogging(role),
+          name,
           `OTP verification failed for ${purpose}: ${result.message}`,
           { purpose, reason: result.message }
         );
@@ -162,25 +193,37 @@ export class OTPController {
     try {
       const { purpose } = req.body;
       const userId = req.userId;
+      const companyId = req.companyId;
 
-      if (!userId) {
+      if (!userId && !companyId) {
         res.status(401).json({
           success: false,
-          message: 'User not authenticated',
+          message: 'User or Company not authenticated',
         });
         return;
       }
 
-      const result = await OTPService.createAndSendOTP(userId, purpose);
+      // Determine entity type and ID
+      const entityType = userId ? 'user' : 'company';
+      const entityId = userId || companyId!;
+
+      const result = await OTPService.createAndSendOTP(entityId, entityType, purpose);
 
       if (result.success) {
+        const entity = req.user || req.company;
+        const email = entity?.email || '';
+        const role = req.user?.role || 'company';
+        const name = req.user 
+          ? `${req.user.firstName} ${req.user.lastName}` 
+          : req.company?.name || '';
+
         await LogUtils.logAction(
           'OTP Resent',
-          req.user?.email || '',
-          OTPController.mapRoleForLogging(req.user?.role || 'user'),
-          req.user?.email || '',
-          OTPController.mapRoleForLogging(req.user?.role || 'user'),
-          `${req.user?.firstName || ''} ${req.user?.lastName || ''}`,
+          email,
+          OTPController.mapRoleForLogging(role),
+          email,
+          OTPController.mapRoleForLogging(role),
+          name,
           `OTP resent for ${purpose}`
         );
 

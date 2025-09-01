@@ -5,6 +5,9 @@ import { ValidationError } from '../errors/validation.error';
 import { NotFoundError } from '../errors/notfound.error';
 import { ForbiddenError } from '../errors/forbidden.error';
 import mongoose from 'mongoose';
+import Deposit from '../models/deposit.model';
+import Withdrawal from '../models/withdrawal.model';
+import Company from '../models/company.model';
 
 export class WalletService {
   /**
@@ -451,5 +454,248 @@ export class WalletService {
       pendingInvestments,
       maturedInvestments,
     };
+  }
+
+  /**
+   * Get wallet overview summary
+   */
+  static async getWalletOverview(
+    ownerType: 'user' | 'company',
+    ownerId: mongoose.Types.ObjectId
+  ): Promise<any> {
+    const wallet = await this.getOrCreateWallet(ownerType, ownerId);
+    // Sum approved deposits
+    const ownerField = ownerType === 'user' ? 'userId' : 'companyId';
+    const depositAgg = await Deposit.aggregate([
+      { $match: { [ownerField]: ownerId, status: 'approved' } },
+      { $group: { _id: null, total: { $sum: '$amount' } } }
+    ]);
+    const totalDeposited = depositAgg[0]?.total || 0;
+    // Sum completed withdrawals
+    const withdrawalAgg = await Withdrawal.aggregate([
+      { $match: { [ownerField]: ownerId, status: 'completed' } },
+      { $group: { _id: null, total: { $sum: '$amount' } } }
+    ]);
+    const totalWithdrawn = withdrawalAgg[0]?.total || 0;
+    // Base overview
+    const overview: any = {
+      availableBalance: wallet.balance,
+      totalDeposited,
+      totalWithdrawn,
+      lastUpdated: wallet.updatedAt
+    };
+    // Include total savings for companies from Company.savingsBalance
+    if (ownerType === 'company') {
+      const company = await Company.findById(ownerId).select('savingsBalance');
+      overview.totalSavings = company?.savingsBalance || 0;
+    }
+    return overview;
+  }
+
+  /**
+   * Get user dashboard statistics
+   */
+  static async getUserDashboardStats(userId: mongoose.Types.ObjectId): Promise<{
+    walletBalance: number;
+    interestEarned: number;
+    totalSharesOwned: number;
+  }> {
+    // Get wallet balance
+    const walletBalance = await this.checkBalance('user', userId);
+
+    // Get total shares owned from active investments
+    const shareAgg = await UserInvestment.aggregate([
+      { $match: { userId, status: 'active' } },
+      { $group: { _id: null, totalShares: { $sum: '$sharesOwned' } } }
+    ]);
+    const totalSharesOwned = shareAgg[0]?.totalShares || 0;
+
+    // Get total interest earned from payout history
+    const interestAgg = await UserInvestment.aggregate([
+      { $match: { userId } },
+      { $group: { _id: null, totalInterest: { $sum: '$totalInterestPaid' } } }
+    ]);
+    const interestEarned = interestAgg[0]?.totalInterest || 0;
+
+    return {
+      walletBalance,
+      interestEarned,
+      totalSharesOwned,
+    };
+  }
+
+  /**
+   * Get user shares statistics
+   */
+  static async getUserSharesStats(userId: mongoose.Types.ObjectId): Promise<{
+    totalSharesOwned: number;
+    totalInvested: number;
+    interestEarned: number;
+  }> {
+    // Get total shares owned from active investments
+    const shareAgg = await UserInvestment.aggregate([
+      { $match: { userId, status: 'active' } },
+      { $group: { _id: null, totalShares: { $sum: '$sharesOwned' } } }
+    ]);
+    const totalSharesOwned = shareAgg[0]?.totalShares || 0;
+
+    // Get total invested amount from all investments (active)
+    const investedAgg = await UserInvestment.aggregate([
+      { $match: { userId, status: 'active' } },
+      { $group: { _id: null, totalInvested: { $sum: '$totalInvested' } } }
+    ]);
+    const totalInvested = investedAgg[0]?.totalInvested || 0;
+
+    // Get total interest earned from payout history
+    const interestAgg = await UserInvestment.aggregate([
+      { $match: { userId } },
+      { $group: { _id: null, totalInterest: { $sum: '$totalInterestPaid' } } }
+    ]);
+    const interestEarned = interestAgg[0]?.totalInterest || 0;
+
+    return {
+      totalSharesOwned,
+      totalInvested,
+      interestEarned,
+    };
+  }
+
+  /**
+   * Get user recent activity (last 5 transactions)
+   */
+  static async getUserRecentActivity(userId: mongoose.Types.ObjectId): Promise<{
+    type: string;
+    description: string;
+    amount: string;
+    date: string;
+  }[]> {
+    // Get last 5 completed transactions where user is sender or receiver
+    const transactions = await Transaction.find({
+      $or: [
+        { senderUserId: userId },
+        { receiverUserId: userId }
+      ],
+      status: 'completed'
+    })
+    .sort({ completedAt: -1 })
+    .limit(5)
+    .lean();
+
+    return transactions.map(tx => {
+      // Determine if user is sender or receiver
+      const isReceiver = tx.receiverUserId.toString() === userId.toString();
+      
+      // Map transaction type to display type
+      let type = 'Transfer';
+      switch (tx.transactionType) {
+        case 'investment':
+          type = 'Invest';
+          break;
+        case 'interest_payout':
+          type = 'Interest';
+          break;
+        case 'payout':
+        case 'capital_withdrawal':
+          type = 'Withdraw';
+          break;
+        default:
+          type = 'Transfer';
+      }
+
+      // Format amount with + or - prefix
+      const amountPrefix = isReceiver ? '+' : '-';
+      const formattedAmount = `${amountPrefix}${tx.amount.toLocaleString()} RWF`;
+
+      // Format date
+      const formattedDate = tx.completedAt 
+        ? new Date(tx.completedAt).toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: '2-digit', 
+            day: '2-digit'
+          })
+        : new Date(tx.createdAt).toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+          });
+
+      return {
+        type,
+        description: tx.description || `${type} transaction`,
+        amount: formattedAmount,
+        date: formattedDate
+      };
+    });
+  }
+
+  /**
+   * Get user active investments
+   */
+  static async getUserActiveInvestments(userId: mongoose.Types.ObjectId): Promise<{
+    company: string;
+    shares: number;
+    price: number;
+    nextPayout: string;
+  }[]> {
+    const investments = await UserInvestment.find({ 
+      userId, 
+      status: 'active' 
+    })
+    .populate('companyId', 'name')
+    .sort({ createdAt: -1 })
+    .limit(5)
+    .lean();
+
+    return investments.map(inv => ({
+      company: (inv.companyId as any)?.name || 'Unknown Company',
+      shares: inv.sharesOwned,
+      price: inv.sharePrice,
+      nextPayout: inv.nextMaturityDate 
+        ? inv.nextMaturityDate.toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'short',
+            day: '2-digit'
+          })
+        : 'TBD'
+    }));
+  }
+
+  /**
+   * Get user upcoming payouts
+   */
+  static async getUserUpcomingPayouts(userId: mongoose.Types.ObjectId): Promise<{
+    investment: string;
+    amount: number;
+    date: string;
+  }[]> {
+    // Get active investments with upcoming payout dates
+    const investments = await UserInvestment.find({ 
+      userId, 
+      status: 'active',
+      nextMaturityDate: { $exists: true, $ne: null, $gte: new Date() } // Only future payouts with valid dates
+    })
+    .populate('companyId', 'name')
+    .sort({ nextMaturityDate: 1 }) // Earliest first
+    .limit(5)
+    .lean();
+
+    return investments.map(inv => {
+      // Calculate interest amount for this period
+      const durationInMonths = inv.investmentDuration;
+      const monthlyRate = inv.interestRate / 100 / 12;
+      const interestAmount = inv.totalInvested * monthlyRate * durationInMonths;
+
+      return {
+        investment: `${(inv.companyId as any)?.name || 'Unknown'} (${inv.investmentDuration}m)`,
+        amount: Math.round(interestAmount),
+        date: inv.nextMaturityDate 
+          ? inv.nextMaturityDate.toLocaleDateString('en-US', {
+              year: 'numeric',
+              month: 'short',
+              day: '2-digit'
+            })
+          : 'TBD'
+      };
+    });
   }
 }

@@ -5,34 +5,49 @@ import { ValidationError } from '../errors/validation.error';
 import { NotFoundError } from '../errors/notfound.error';
 import LogUtils from '../utils/log.utils';
 import User from '../models/user.model';
+import Company from '../models/company.model';
 
 export default class WithdrawalController {
   public static async createWithdrawal(req: Request, res: Response) {
     try {
       const userId = req.userId;
-      if (!userId) {
-        return res.status(401).json({ error: 'User not authenticated' });
+      const companyId = req.companyId;
+      
+      if (!userId && !companyId) {
+        return res.status(401).json({ error: 'User or Company not authenticated' });
       }
 
       const { agentUserId, amount } = req.body;
 
-      const withdrawal = await WithdrawalService.createWithdrawal({ userId, agentUserId, amount });
+      const withdrawal = await WithdrawalService.createWithdrawal({ 
+        userId, 
+        companyId, 
+        agentUserId, 
+        amount 
+      });
 
       // Log withdrawal creation
-      if (req.user) {
+      if (req.user || req.company) {
         try {
           // Get agent email from agentUserId
           const agent = await User.findById(agentUserId).select('email firstName lastName');
           const agentEmail = agent?.email || 'unknown';
 
+          const withdrawerEmail = req.user?.email || req.company?.email || 'unknown';
+          const withdrawerName = req.user 
+            ? `${req.user.firstName} ${req.user.lastName}` 
+            : req.company?.name || 'Unknown';
+
           await LogUtils.logWithdrawalCreation(
-            req.user.email,
+            withdrawerEmail,
             agentEmail,
             amount,
             (withdrawal as any)._id.toString(),
             {
               createdAt: new Date(),
               agentName: agent ? `${agent.firstName} ${agent.lastName}` : 'Unknown Agent',
+              withdrawerName,
+              withdrawerType: req.user ? 'user' : 'company',
               ipAddress: req.ip,
               userAgent: req.get('User-Agent'),
             }
@@ -300,6 +315,39 @@ export default class WithdrawalController {
     } catch (error) {
       console.error('Error getting agent withdrawals:', error);
       return res.status(500).json({ error: 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get pending withdrawals for the authenticated agent
+   */
+  public static async getAgentPendingWithdrawals(req: Request, res: Response) {
+    try {
+      const agentId = req.userId;
+      if (!agentId) {
+        return res.status(401).json({ success: false, message: 'Agent not authenticated' });
+      }
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 10;
+      const result = await WithdrawalService.getAgentPendingWithdrawals(agentId, page, limit);
+      return res.status(200).json({ success: true, data: result, message: 'Pending withdrawals retrieved successfully' });
+    } catch (error) {
+      console.error('Error getting pending withdrawals:', error);
+      return res.status(500).json({ success: false, message: 'Internal server error' });
+    }
+  }
+  /**
+   * Admin endpoint to get pending withdrawals for admin approval
+   */
+  public static async getAdminPendingWithdrawals(req: Request, res: Response) {
+    try {
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 10;
+      const result = await WithdrawalService.getAdminPendingWithdrawals(page, limit);
+      return res.status(200).json({ success: true, data: result, message: 'Pending withdrawals for admin retrieved successfully' });
+    } catch (error) {
+      console.error('Error getting admin pending withdrawals:', error);
+      return res.status(500).json({ success: false, message: 'Internal server error' });
     }
   }
 

@@ -9,30 +9,30 @@ export default class AgentController {
       const agent = await AgentService.createAgentByAdmin({ branchName, location, phone, email });
 
       // Log agent creation action
-      if (req.user) {
-        try {
-          await LogUtils.logAction(
-            'Agent Created',
-            req.user.email,
-            'ADMIN',
-            email,
-            'AGENT',
-            branchName,
-            `Admin ${req.user.email} created agent ${email} for branch ${branchName}`,
-            {
-              branchName,
-              location,
-              phone,
-              createdAt: new Date(),
-              createdBy: req.user.email,
-              ipAddress: req.ip,
-              userAgent: req.get('User-Agent'),
-            }
-          );
-        } catch (logError) {
-          console.error('Failed to log agent creation:', logError);
-        }
-      }
+      // if (req.user) {
+      //   try {
+      //     await LogUtils.logAction(
+      //       'Agent Created',
+      //       req.user.email,
+      //       'ADMIN',
+      //       email,
+      //       'AGENT',
+      //       branchName,
+      //       `Admin ${req.user.email} created agent ${email} for branch ${branchName}`,
+      //       {
+      //         branchName,
+      //         location,
+      //         phone,
+      //         createdAt: new Date(),
+      //         createdBy: req.user.email,
+      //         ipAddress: req.ip,
+      //         userAgent: req.get('User-Agent'),
+      //       }
+      //     );
+      //   } catch (logError) {
+      //     console.error('Failed to log agent creation:', logError);
+      //   }
+      // }
 
       res
         .status(201)
@@ -45,4 +45,20 @@ export default class AgentController {
       });
     }
   }
+    
+    /**
+     * GET /api/agent - List all active agents
+     */
+    public static async getAllAgents(req: Request, res: Response): Promise<void> {
+      try {
+        const agents = await AgentService.getAllAgents();
+        res.status(200).json({ success: true, data: agents, message: 'Agents fetched successfully' });
+      } catch (error) {
+        res.status(500).json({
+          success: false,
+          message: 'Failed to fetch agents',
+          error: (error as Error).message,
+        });
+      }
+    }
 }

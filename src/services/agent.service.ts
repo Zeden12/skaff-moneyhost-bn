@@ -29,4 +29,11 @@ export default class AgentService {
     await emailService.sendAgentInviteEmail(email, registrationLink);
     return agent;
   }
+  
+  /**
+   * Retrieve list of active agents (not banned)
+   */
+  public static async getAllAgents(): Promise<IAgent[]> {
+    return Agent.find({ isBanned: false });
+  }
 }

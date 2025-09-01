@@ -408,4 +408,180 @@ export class WalletController {
       });
     }
   }
+
+  /**
+   * Get logged-in wallet overview for user or company
+   */
+  static async getWalletOverview(req: Request, res: Response): Promise<void> {
+    try {
+      const ownerType: 'user' | 'company' = req.companyId ? 'company' : 'user';
+      const ownerIdStr = req.companyId || req.userId;
+      if (!ownerIdStr) {
+        res.status(401).json({ success: false, message: 'Authentication required' });
+        return;
+      }
+      const overview = await WalletService.getWalletOverview(
+        ownerType,
+        new mongoose.Types.ObjectId(ownerIdStr)
+      );
+      res.status(200).json({ success: true, message: 'Wallet overview retrieved', data: overview });
+    } catch (error) {
+      res.status(500).json({ success: false, message: 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get user dashboard statistics
+   */
+  static async getUserDashboardStats(req: Request, res: Response): Promise<void> {
+    try {
+      if (!req.user || !req.userId) {
+        res.status(401).json({
+          success: false,
+          message: 'Authentication required',
+        });
+        return;
+      }
+
+      const stats = await WalletService.getUserDashboardStats(
+        new mongoose.Types.ObjectId(req.userId)
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Dashboard statistics retrieved successfully',
+        data: stats,
+      });
+    } catch (error) {
+      console.error('Get dashboard stats error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+      });
+    }
+  }
+
+  /**
+   * Get user shares statistics
+   */
+  static async getUserSharesStats(req: Request, res: Response): Promise<void> {
+    try {
+      if (!req.user || !req.userId) {
+        res.status(401).json({
+          success: false,
+          message: 'Authentication required',
+        });
+        return;
+      }
+
+      const stats = await WalletService.getUserSharesStats(
+        new mongoose.Types.ObjectId(req.userId)
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Shares statistics retrieved successfully',
+        data: stats,
+      });
+    } catch (error) {
+      console.error('Get shares stats error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+      });
+    }
+  }
+
+  /**
+   * Get user recent activity
+   */
+  static async getUserRecentActivity(req: Request, res: Response): Promise<void> {
+    try {
+      if (!req.user || !req.userId) {
+        res.status(401).json({
+          success: false,
+          message: 'Authentication required',
+        });
+        return;
+      }
+
+      const activities = await WalletService.getUserRecentActivity(
+        new mongoose.Types.ObjectId(req.userId)
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Recent activity retrieved successfully',
+        data: activities,
+      });
+    } catch (error) {
+      console.error('Get recent activity error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+      });
+    }
+  }
+
+  /**
+   * Get user active investments
+   */
+  static async getUserActiveInvestments(req: Request, res: Response): Promise<void> {
+    try {
+      if (!req.user || !req.userId) {
+        res.status(401).json({
+          success: false,
+          message: 'Authentication required',
+        });
+        return;
+      }
+
+      const investments = await WalletService.getUserActiveInvestments(
+        new mongoose.Types.ObjectId(req.userId)
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Active investments retrieved successfully',
+        data: investments,
+      });
+    } catch (error) {
+      console.error('Get active investments error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+      });
+    }
+  }
+
+  /**
+   * Get user upcoming payouts
+   */
+  static async getUserUpcomingPayouts(req: Request, res: Response): Promise<void> {
+    try {
+      if (!req.user || !req.userId) {
+        res.status(401).json({
+          success: false,
+          message: 'Authentication required',
+        });
+        return;
+      }
+
+      const payouts = await WalletService.getUserUpcomingPayouts(
+        new mongoose.Types.ObjectId(req.userId)
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Upcoming payouts retrieved successfully',
+        data: payouts,
+      });
+    } catch (error) {
+      console.error('Get upcoming payouts error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+      });
+    }
+  }
 }
