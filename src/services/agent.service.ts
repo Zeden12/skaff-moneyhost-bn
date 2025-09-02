@@ -1,13 +1,23 @@
 import Agent, { IAgent } from '../models/agent.model';
+import Deposit from '../models/deposit.model';
+import Withdrawal from '../models/withdrawal.model';
+import User from '../models/user.model';
 import emailService from '../utils/email.utils';
 import config from '../config/env.config';
 import crypto from 'crypto';
+import mongoose from 'mongoose';
 
 export interface IAgentCreationData {
   branchName: string;
   location: string;
   phone: string;
   email: string;
+}
+
+export interface IAgentDashboard {
+  totalDeposits: number;
+  totalWithdrawals: number;
+  usersServed: number;
 }
 
 export default class AgentService {
@@ -35,5 +45,98 @@ export default class AgentService {
    */
   public static async getAllAgents(): Promise<IAgent[]> {
     return Agent.find({ isBanned: false });
+  }
+
+  /**
+   * Get dashboard data for an agent
+   */
+  public static async getAgentDashboard(agentUserId: mongoose.Types.ObjectId): Promise<IAgentDashboard> {
+    // Get total deposits (approved only)
+    const totalDepositsResult = await Deposit.aggregate([
+      { 
+        $match: { 
+          agentUserId: agentUserId,
+          status: 'approved'
+        }
+      },
+      {
+        $group: {
+          _id: null,
+          total: { $sum: '$amount' }
+        }
+      }
+    ]);
+    const totalDeposits = totalDepositsResult.length > 0 ? totalDepositsResult[0].total : 0;
+
+    // Get total withdrawals (completed only)
+    const totalWithdrawalsResult = await Withdrawal.aggregate([
+      { 
+        $match: { 
+          agentUserId: agentUserId,
+          status: 'completed'
+        }
+      },
+      {
+        $group: {
+          _id: null,
+          total: { $sum: '$amount' }
+        }
+      }
+    ]);
+    const totalWithdrawals = totalWithdrawalsResult.length > 0 ? totalWithdrawalsResult[0].total : 0;
+
+    // Get unique users served (from both deposits and withdrawals)
+    const uniqueUsersFromDeposits = await Deposit.distinct('userId', { 
+      agentUserId: agentUserId,
+      userId: { $exists: true, $ne: null }
+    });
+    
+    const uniqueUsersFromWithdrawals = await Withdrawal.distinct('userId', { 
+      agentUserId: agentUserId,
+      userId: { $exists: true, $ne: null }
+    });
+
+    const uniqueCompaniesFromDeposits = await Deposit.distinct('companyId', { 
+      agentUserId: agentUserId,
+      companyId: { $exists: true, $ne: null }
+    });
+    
+    const uniqueCompaniesFromWithdrawals = await Withdrawal.distinct('companyId', { 
+      agentUserId: agentUserId,
+      companyId: { $exists: true, $ne: null }
+    });
+
+    // Combine all unique users and companies
+    const allUniqueUsers = new Set([
+      ...uniqueUsersFromDeposits.map(id => id.toString()),
+      ...uniqueUsersFromWithdrawals.map(id => id.toString())
+    ]);
+    
+    const allUniqueCompanies = new Set([
+      ...uniqueCompaniesFromDeposits.map(id => id.toString()),
+      ...uniqueCompaniesFromWithdrawals.map(id => id.toString())
+    ]);
+
+    const usersServed = allUniqueUsers.size + allUniqueCompanies.size;
+
+    // Update the usersServed count in the agent model
+    await this.updateUsersServedCount(agentUserId, usersServed);
+
+    return {
+      totalDeposits,
+      totalWithdrawals,
+      usersServed
+    };
+  }
+
+  /**
+   * Update the usersServed count for an agent
+   */
+  public static async updateUsersServedCount(agentUserId: mongoose.Types.ObjectId, count: number): Promise<void> {
+    const agent = await Agent.findOne({ user: agentUserId });
+    if (agent) {
+      agent.usersServed = count;
+      await agent.save();
+    }
   }
 }
