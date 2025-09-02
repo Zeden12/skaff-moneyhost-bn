@@ -2,6 +2,7 @@ import GlobalInvestmentPeriod, {
   IGlobalInvestmentPeriod,
 } from '../models/global-investment-period.model';
 import InvestmentRound from '../models/investment-round.model';
+import UserInvestment from '../models/user-investment.model';
 import { ValidationError } from '../errors/validation.error';
 import { NotFoundError } from '../errors/notfound.error';
 import { ForbiddenError } from '../errors/forbidden.error';
@@ -211,9 +212,11 @@ export class GlobalInvestmentPeriodService {
       throw new NotFoundError('Global investment period not found');
     }
 
-    // Get statistics from investment rounds
+    // Get statistics from investment rounds for this specific period
     const roundStats = await InvestmentRound.aggregate([
-      // Note: In the new system, we'd need to link rounds to global periods
+      {
+        $match: { globalPeriodId: new mongoose.Types.ObjectId(periodId) }
+      },
       {
         $group: {
           _id: null,
@@ -224,19 +227,74 @@ export class GlobalInvestmentPeriodService {
       },
     ]);
 
+    // Get total unique investors for this specific period
+    const investorStats = await UserInvestment.aggregate([
+      {
+        $match: { globalPeriodId: new mongoose.Types.ObjectId(periodId) }
+      },
+      {
+        $group: {
+          _id: '$userId',
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          totalInvestors: { $sum: 1 },
+        },
+      },
+    ]);
+
+    // Get total investment amount from user investments
+    const userInvestmentStats = await UserInvestment.aggregate([
+      {
+        $match: { globalPeriodId: new mongoose.Types.ObjectId(periodId) }
+      },
+      {
+        $group: {
+          _id: null,
+          totalUserInvested: { $sum: '$totalInvested' },
+          totalInvestments: { $sum: 1 },
+        },
+      },
+    ]);
+
     const stats = roundStats[0] || {
       totalCompanies: 0,
       totalInvested: 0,
       totalShares: 0,
     };
 
-    // Note: We'd need to aggregate user investments for more accurate investor count
+    const totalInvestors = investorStats[0]?.totalInvestors || 0;
+    const userStats = userInvestmentStats[0] || { totalUserInvested: 0, totalInvestments: 0 };
+
+    const totalInvested = userStats.totalUserInvested || stats.totalInvested;
+
     return {
       period,
       totalCompanies: stats.totalCompanies,
-      totalInvestors: 0, // To be calculated from UserInvestment collection
-      totalInvested: stats.totalInvested,
-      averageInvestment: stats.totalCompanies > 0 ? stats.totalInvested / stats.totalCompanies : 0,
+      totalInvestors,
+      totalInvested,
+      averageInvestment: totalInvestors > 0 ? totalInvested / totalInvestors : 0,
     };
+  }
+
+  /**
+   * Get statistics for the active global period
+   */
+  static async getActiveGlobalPeriodStats(): Promise<{
+    period: IGlobalInvestmentPeriod;
+    totalCompanies: number;
+    totalInvestors: number;
+    totalInvested: number;
+    averageInvestment: number;
+  }> {
+    const activePeriod = await this.getActivePeriod();
+
+    if (!activePeriod) {
+      throw new NotFoundError('No active global investment period found');
+    }
+
+    return this.getGlobalPeriodStats(activePeriod._id.toString());
   }
 }
