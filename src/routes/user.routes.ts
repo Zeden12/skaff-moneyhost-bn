@@ -23,4 +23,7 @@ router.patch('/reject/:id', protect, isAdmin, UserController.rejectUser);
 router.get('/pending', protect, isAdmin, UserController.getAllPendingUsers);
 router.get('/verified', protect, isAdmin, UserController.getAllVerifiedUsers);
 
+// Admin statistics
+router.get('/stats', protect, isAdmin, UserController.getUserStats);
+
 export default router;

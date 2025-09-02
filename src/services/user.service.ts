@@ -1,5 +1,7 @@
 import User from '../models/user.model';
 import UserInvestment from '../models/user-investment.model';
+import GlobalInvestmentPeriod from '../models/global-investment-period.model';
+import Share from '../models/share.model';
 import emailService from '../utils/email.utils';
 
 export default class UserService {
@@ -175,6 +177,129 @@ export default class UserService {
         limit,
         totalPages: Math.ceil(total / limit),
         total,
+      };
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  public static async getUserStats() {
+    try {
+      // Get total users count
+      const totalUsers = await User.countDocuments({ role: 'user' });
+      
+      // Get verified users count
+      const verifiedUsers = await User.countDocuments({ role: 'user', isVerified: true });
+      
+      // Get pending users count
+      const pendingUsers = await User.countDocuments({ 
+        role: 'user', 
+        isVerified: false, 
+        verificationStatus: { $ne: 'rejected' } 
+      });
+      
+      // Get banned users count
+      const bannedUsers = await User.countDocuments({ role: 'user', isBanned: true });
+
+      // Get total wallet balances (aggregate from Wallet collection)
+      const totalBalanceResult = await User.aggregate([
+        { $match: { role: 'user' } },
+        {
+          $lookup: {
+            from: 'wallets',
+            localField: 'wallet',
+            foreignField: '_id',
+            as: 'walletData'
+          }
+        },
+        { $unwind: '$walletData' },
+        {
+          $group: {
+            _id: null,
+            totalBalance: { $sum: '$walletData.balance' }
+          }
+        }
+      ]);
+
+      const totalMoney = totalBalanceResult.length > 0 ? totalBalanceResult[0].totalBalance : 0;
+
+      // Get active global investment period
+      const activeGlobalPeriod = await GlobalInvestmentPeriod.findOne({ 
+        status: 'active' 
+      });
+
+      console.log('=== DEBUG USER STATS ===');
+      console.log('Active global period found:', !!activeGlobalPeriod);
+      console.log('Active global period ID:', activeGlobalPeriod?._id);
+      console.log('Active global period ID (string):', activeGlobalPeriod?._id.toString());
+
+      // Get total investments from active global period
+      let totalInvestment = 0;
+      let totalShares = 0;
+
+      if (activeGlobalPeriod) {
+        const periodId = activeGlobalPeriod._id.toString();
+        console.log('Looking for investments with globalInvestmentPeriodId:', periodId);
+        
+        // First, let's see what UserInvestment documents exist
+        const allUserInvestments = await UserInvestment.find({}).limit(5);
+        console.log('Sample UserInvestment documents:');
+        allUserInvestments.forEach((inv, index) => {
+
+        });
+
+        // Check how many investments match our period
+        const matchingInvestments = await UserInvestment.find({ globalPeriodId: periodId });
+        console.log(`Found ${matchingInvestments.length} investments matching period "${periodId}"`);
+        
+        if (matchingInvestments.length > 0) {
+          console.log('Sample matching investments:');
+          matchingInvestments.slice(0, 3).forEach((inv, index) => {
+            console.log(`  ${index + 1}. totalInvested: ${inv.totalInvested}, sharesOwned: ${inv.sharesOwned}`);
+          });
+        }
+        
+        // Get total investment amount for active period
+        const totalInvestmentResult = await UserInvestment.aggregate([
+          { $match: { globalPeriodId: periodId } },
+          {
+            $group: {
+              _id: null,
+              totalInvestment: { $sum: '$totalInvested' }
+            }
+          }
+        ]);
+        console.log('Investment aggregation result:', totalInvestmentResult);
+        totalInvestment = totalInvestmentResult.length > 0 ? totalInvestmentResult[0].totalInvestment : 0;
+
+        // Get total shares owned for active period
+        const totalSharesResult = await UserInvestment.aggregate([
+          { $match: { globalPeriodId: periodId } },
+          {
+            $group: {
+              _id: null,
+              totalShares: { $sum: '$sharesOwned' }
+            }
+          }
+        ]);
+        console.log('Shares aggregation result:', totalSharesResult);
+        totalShares = totalSharesResult.length > 0 ? totalSharesResult[0].totalShares : 0;
+        
+        console.log('Final calculated totalInvestment:', totalInvestment);
+        console.log('Final calculated totalShares:', totalShares);
+      } else {
+        console.log('No active global investment period found');
+      }
+      console.log('=== END DEBUG ===');
+
+      return {
+        totalUsers,
+        verifiedUsers,
+        pendingUsers,
+        bannedUsers,
+        totalMoney,
+        totalInvestment,
+        totalShares,
       };
     } catch (error) {
       throw error;
