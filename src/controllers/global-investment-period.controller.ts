@@ -256,9 +256,8 @@ export class GlobalInvestmentPeriodController {
    */
   static async getGlobalPeriodStats(req: Request, res: Response): Promise<void> {
     try {
-      const { periodId } = req.params;
-
-      const stats = await GlobalInvestmentPeriodService.getGlobalPeriodStats(periodId);
+      // Get stats for the currently active period
+      const stats = await GlobalInvestmentPeriodService.getActiveGlobalPeriodStats();
 
       res.status(200).json({
         success: true,

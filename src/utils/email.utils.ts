@@ -116,6 +116,27 @@ class EmailService {
       html,
     });
   }
+
+  async sendUserRejectionEmail(email: string, firstName: string, reason?: string): Promise<void> {
+    const html = `
+      <div style="max-width: 600px; margin: 0 auto; padding: 20px; font-family: Arial, sans-serif;">
+        <h2>Account Verification Update</h2>
+        <p>Dear ${firstName},</p>
+        <p>We regret to inform you that your account verification was not approved at this time.</p>
+        ${reason ? `<p><strong>Reason:</strong> ${reason}</p>` : ''}
+        <p>You may contact our support team if you have any questions or would like to resubmit your application with corrected information.</p>
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="${config.clientUrl}/contact" style="background-color: rgb(14, 40, 68); color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; font-weight: bold;">Contact Support</a>
+        </div>
+        <p>Thank you for your understanding.</p>
+      </div>
+    `;
+    await this.sendEmail({
+      to: email,
+      subject: 'Account Verification Update - Skaff Money Host',
+      html,
+    });
+  }
 }
 
 export default new EmailService();
