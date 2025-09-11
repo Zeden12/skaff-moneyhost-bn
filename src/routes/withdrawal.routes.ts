@@ -36,7 +36,16 @@ router.post(
   WithdrawalController.approveWithdrawalByAgent
 );
 
-// Reject withdrawal (can be done by either admin or agent)
+// Admin rejects withdrawal (with OTP requirement)
+router.post(
+  '/:id/reject-admin',
+  protect,
+  isAdmin,
+  requireOTP('withdrawal'),
+  WithdrawalController.rejectWithdrawal
+);
+
+// Reject withdrawal (can be done by either agent or user - no OTP required)
 router.post('/:id/reject', protect, WithdrawalController.rejectWithdrawal);
 
 // Get user's withdrawals

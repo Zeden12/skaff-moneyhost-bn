@@ -221,11 +221,28 @@ export default class WithdrawalController {
       }
 
       // Determine rejector role based on user's role
-      const rejectorRole = userRole === 'agent' ? 'agent' : 'user';
+      let rejectorRole: 'user' | 'company' | 'agent' | 'admin';
+      let rejectorId: string;
+      
+      if (userRole === 'admin') {
+        rejectorRole = 'admin';
+        rejectorId = userId;
+      } else if (userRole === 'agent') {
+        rejectorRole = 'agent';
+        rejectorId = userId;
+      } else {
+        if (req.companyId) {
+          rejectorRole = 'company';
+          rejectorId = req.companyId;
+        } else {
+          rejectorRole = 'user';
+          rejectorId = userId;
+        }
+      }
 
       const withdrawal = await WithdrawalService.rejectWithdrawal(
         withdrawalId,
-        userId,
+        rejectorId,
         rejectorRole
       );
 
