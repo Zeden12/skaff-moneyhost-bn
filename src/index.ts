@@ -3,7 +3,6 @@ import { scheduleGlobalPeriodStatusUpdate } from './utils/scheduler.utils';
 import mongoose from 'mongoose';
 import cors from 'cors';
 import morgan from 'morgan';
-import cookieParser from 'cookie-parser';
 import router from './routes/index';
 import config from './config/env.config';
 
@@ -14,7 +13,6 @@ app.options('*', cors({ origin: config.clientUrl, credentials: true }));
 
 app.use(morgan('dev'));
 app.use(express.json());
-app.use(cookieParser());
 app.use(express.urlencoded({ extended: true }));
 
 app.use(router);

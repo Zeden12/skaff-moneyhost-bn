@@ -6,7 +6,6 @@ import {
   UserLoginInput,
   UserRegistrationInput,
 } from '../validations/auth.validation';
-import { tokenCookieConfig, clearCookieConfig } from '../config/cookie.config';
 import LogUtils from '../utils/log.utils';
 import { IUser } from '../models/user.model';
 import { ICompany } from '../models/company.model';
@@ -69,9 +68,7 @@ export default class AuthController {
         console.error('Failed to log user login:', logError);
       }
 
-      // Set token in HTTP-only cookie
-      res.cookie('token', token, tokenCookieConfig);
-
+      // Return the token for frontend to store in localStorage
       res.status(200).json({
         success: true,
         data: {
@@ -118,9 +115,7 @@ export default class AuthController {
         }
       }
 
-      // Clear the token cookie
-      res.clearCookie('token', clearCookieConfig);
-
+      // Token will be removed from localStorage on frontend
       res.status(200).json({
         success: true,
         message: 'Logout successful',
@@ -363,14 +358,7 @@ export default class AuthController {
         console.error('Failed to log company login:', logError);
       }
 
-      // Set token in HTTP-only cookie (separate from user token)
-      res.cookie('companyToken', token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-      });
-
+      // Return the token for frontend to store in localStorage
       res.status(200).json({
         success: true,
         data: {
@@ -410,13 +398,7 @@ export default class AuthController {
         }
       }
 
-      // Clear the company token cookie
-      res.clearCookie('companyToken', {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-      });
-
+      // Token will be removed from localStorage on frontend
       res.status(200).json({
         success: true,
         message: 'Company logout successful',

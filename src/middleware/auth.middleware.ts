@@ -25,12 +25,8 @@ declare global {
 export const protect = async (req: Request, res: Response, next: NextFunction) => {
   let token;
 
-  // Check for token in cookies
-  if (req.cookies && req.cookies.token) {
-    token = req.cookies.token;
-  }
-  //check authorization header as fallback
-  else if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
+  // Check authorization header for token
+  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
     token = req.headers.authorization.split(' ')[1];
   }
 
@@ -135,12 +131,8 @@ export const isCompany = (req: Request, res: Response, next: NextFunction) => {
 export const protectCompany = async (req: Request, res: Response, next: NextFunction) => {
   let token;
 
-  // Check for token in cookies
-  if (req.cookies && req.cookies.token) {
-    token = req.cookies.token;
-  }
-  // Check authorization header as fallback
-  else if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
+  // Check authorization header for token
+  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
     token = req.headers.authorization.split(' ')[1];
   }
 
