@@ -5,7 +5,7 @@ export const tokenCookieConfig: CookieOptions = {
   httpOnly: true,
   secure: config.isProduction,
   sameSite: 'strict',
-  maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+  maxAge: 10 * 60 * 1000, // 10 minutes
   path: '/',
 };
 
