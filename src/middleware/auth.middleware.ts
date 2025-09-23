@@ -80,6 +80,13 @@ export const protect = async (req: Request, res: Response, next: NextFunction) =
       next();
     }
   } catch (error) {
+    if (error instanceof jwt.TokenExpiredError) {
+      return res.status(401).json({
+        success: false,
+        error: 'Session expired',
+        code: 'TOKEN_EXPIRED'
+      });
+    }
     return res.status(401).json({
       success: false,
       error: 'Not authorized to access this route',

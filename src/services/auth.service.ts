@@ -130,7 +130,7 @@ export default class AuthService {
         throw new Error('Your account has been suspended');
       }
 
-      // Generate JWT token
+      // Generate JWT token with 10-minute expiration
       const token = jwt.sign(
         {
           id: user._id,
@@ -138,7 +138,7 @@ export default class AuthService {
           role: user.role,
         },
         config.jwtSecret,
-        { expiresIn: '7d' }
+        { expiresIn: '10m' }
       );
 
       // Remove password from user object
@@ -367,7 +367,7 @@ export default class AuthService {
           userType: isCompany ? 'company' : 'user',
         },
         config.jwtSecret,
-        { expiresIn: '7d' }
+        { expiresIn: '10m' }
       );
 
       // Remove password from response
@@ -412,7 +412,7 @@ export default class AuthService {
         throw new Error('Invalid credentials');
       }
 
-      // Generate JWT token for company
+      // Generate JWT token for company with 10-minute expiration
       const token = jwt.sign(
         {
           id: company._id,
@@ -420,7 +420,7 @@ export default class AuthService {
           type: 'company',
         },
         config.jwtSecret,
-        { expiresIn: '7d' }
+        { expiresIn: '10m' }
       );
 
       // Remove password from company object
