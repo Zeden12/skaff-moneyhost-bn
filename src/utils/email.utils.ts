@@ -61,7 +61,7 @@ class EmailService {
   }
 
   async sendEmailVerificationEmail(email: string, verificationToken: string): Promise<void> {
-    const verifyUrl = `${config.clientUrl}/api/auth/verify-email/${verificationToken}`;
+    const verifyUrl = `${config.clientUrl}/auth/verify-email/${verificationToken}`;
     const html = `
       <div style="max-width: 600px; margin: 0 auto; padding: 20px; font-family: Arial, sans-serif;">
         <h2>Email Verification</h2>
