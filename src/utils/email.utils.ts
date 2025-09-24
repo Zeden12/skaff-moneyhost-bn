@@ -39,7 +39,7 @@ class EmailService {
   }
 
   async sendPasswordResetEmail(email: string, resetToken: string): Promise<void> {
-    const resetUrl = `${config.clientUrl}/api/auth/reset-password/${resetToken}`;
+    const resetUrl = `${config.clientUrl}/auth/reset-password/${resetToken}`;
 
     const html = `
       <div style="max-width: 600px; margin: 0 auto; padding: 20px; font-family: Arial, sans-serif;">
