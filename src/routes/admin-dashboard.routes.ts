@@ -10,4 +10,7 @@ router.get('/dashboard-stats', protect, isAdmin, AdminDashboardController.getDas
 // Additional dashboard details
 router.get('/dashboard-details', protect, isAdmin, AdminDashboardController.getDashboardDetails);
 
+// Admin wallet statistics
+router.get('/wallet-stats', protect, isAdmin, AdminDashboardController.getWalletStats);
+
 export default router;

@@ -1,10 +1,11 @@
 import { Request, Response } from 'express';
-import mongoose from 'mongoose';
 import Wallet from '../models/wallet.model';
 import User from '../models/user.model';
 import Company from '../models/company.model';
 import UserInvestment from '../models/user-investment.model';
 import Withdrawal from '../models/withdrawal.model';
+import Transaction from '../models/transaction.model';
+import Deposit from '../models/deposit.model';
 
 export class AdminDashboardController {
   /**
@@ -188,4 +189,143 @@ export class AdminDashboardController {
       });
     }
   }
+
+   /**
+   * Get admin wallet statistics for the wallet page
+   * @route GET /api/admin/wallet-stats
+   */
+  static async getWalletStats(req: Request, res: Response): Promise<void> {
+    try {
+      const now = new Date();
+      const todayStart = new Date(now.setHours(0, 0, 0, 0));
+      const todayEnd = new Date(now.setHours(23, 59, 59, 999));
+
+      const totalSystemBalanceResult = await Wallet.aggregate([
+        {
+          $group: {
+            _id: null,
+            totalBalance: { $sum: '$balance' }
+          }
+        }
+      ]);
+      const totalSystemBalance = totalSystemBalanceResult[0]?.totalBalance || 0;
+
+      const [pendingDeposits, pendingWithdrawals] = await Promise.all([
+        Deposit.countDocuments({
+          status: { $in: ['pending', 'processing'] }
+        }),
+        Withdrawal.aggregate([
+          {
+            $match: {
+              status: { $in: ['pending', 'agent_approved'] }
+            }
+          },
+          {
+            $group: {
+              _id: null,
+              count: { $sum: 1 },
+              totalAmount: { $sum: '$amount' }
+            }
+          }
+        ])
+      ]);
+
+      const pendingWithdrawalStats = pendingWithdrawals[0] || { count: 0, totalAmount: 0 };
+      const totalPendingTransactions = pendingDeposits + pendingWithdrawalStats.count;
+      const totalPendingAmount = pendingWithdrawalStats.totalAmount;
+
+      const [todayDeposits, todayWithdrawals, todayTransfers] = await Promise.all([
+        Deposit.aggregate([
+          {
+            $match: {
+              createdAt: { $gte: todayStart, $lte: todayEnd },
+              status: { $in: ['completed', 'approved'] }
+            }
+          },
+          {
+            $group: {
+              _id: null,
+              count: { $sum: 1 },
+              totalAmount: { $sum: '$amount' }
+            }
+          }
+        ]),
+        
+        Withdrawal.aggregate([
+          {
+            $match: {
+              createdAt: { $gte: todayStart, $lte: todayEnd },
+              status: 'completed'
+            }
+          },
+          {
+            $group: {
+              _id: null,
+              count: { $sum: 1 },
+              totalAmount: { $sum: '$amount' }
+            }
+          }
+        ]),
+
+        Transaction.aggregate([
+          {
+            $match: {
+              createdAt: { $gte: todayStart, $lte: todayEnd },
+              type: 'transfer',
+              status: 'completed'
+            }
+          },
+          {
+            $group: {
+              _id: null,
+              count: { $sum: 1 },
+              totalAmount: { $sum: '$amount' }
+            }
+          }
+        ])
+      ]);
+
+      const todayDepositStats = todayDeposits[0] || { count: 0, totalAmount: 0 };
+      const todayWithdrawalStats = todayWithdrawals[0] || { count: 0, totalAmount: 0 };
+      const todayTransferStats = todayTransfers[0] || { count: 0, totalAmount: 0 };
+
+      const todayTransactionVolume = {
+        count: todayDepositStats.count + todayWithdrawalStats.count + todayTransferStats.count,
+        totalAmount: todayDepositStats.totalAmount + todayWithdrawalStats.totalAmount + todayTransferStats.totalAmount
+      };
+
+      const walletStats = {
+        totalSystemBalance: {
+          amount: totalSystemBalance,
+          label: 'Total System Balance',
+          description: 'Sum of all user wallets'
+        },
+        pendingTransactions: {
+          count: totalPendingTransactions,
+          amount: totalPendingAmount,
+          label: 'Pending Transactions',
+          description: `${pendingWithdrawalStats.count} withdrawals, ${pendingDeposits} deposits`
+        },
+        todayTransactionVolume: {
+          count: todayTransactionVolume.count,
+          amount: todayTransactionVolume.totalAmount,
+          label: "Today's Volume",
+          description: `${todayTransactionVolume.count} transactions processed`
+        }
+      };
+
+      res.status(200).json({
+        success: true,
+        message: 'Wallet statistics retrieved successfully',
+        data: walletStats
+      });
+    
+    } catch (error) {
+      console.error('Get wallet stats error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error'
+      });
+    }
+  } 
 }
