@@ -186,15 +186,16 @@ export default class WithdrawalService {
   public static async rejectWithdrawal(
     withdrawalId: string,
     rejectorId: string,
-    rejectorRole: 'user' | 'company' | 'agent'
+    rejectorRole: 'user' | 'company' | 'agent' | 'admin'
   ): Promise<IWithdrawal> {
     const withdrawal = await Withdrawal.findById(withdrawalId);
     if (!withdrawal) {
       throw new NotFoundError('Withdrawal not found');
     }
 
-    // Check authorization - simplified since we're using User IDs directly
-    if (rejectorRole === 'agent') {
+    // Check authorization
+    if (rejectorRole === 'admin') {
+    } else if (rejectorRole === 'agent') {
       if (!withdrawal.agentUserId.equals(rejectorId)) {
         throw new ForbiddenError('Not authorized to reject this withdrawal');
       }

@@ -14,6 +14,7 @@ import walletRoutes from './wallet.routes';
 import companySavingsRoutes from './company-savings.routes';
 import companySavingsWithdrawalRoutes from './company-savings-withdrawal.routes';
 import adminInvestmentRoutes from './admin-investment.routes';
+import adminDashboardRoutes from './admin-dashboard.routes';
 import otpRoutes from './otp.routes';
 
 const router = express.Router();
@@ -34,6 +35,7 @@ const routes = [
   { path: 'company-savings', route: companySavingsRoutes },
   { path: 'company-savings-withdrawal', route: companySavingsWithdrawalRoutes },
   { path: 'admin/investments', route: adminInvestmentRoutes },
+  { path: 'admin', route: adminDashboardRoutes },
   { path: 'otp', route: otpRoutes },
 ];
 
