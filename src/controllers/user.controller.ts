@@ -2,6 +2,11 @@ import { Request, Response } from 'express';
 import UserService from '../services/user.service';
 import LogUtils from '../utils/log.utils';
 import User from '../models/user.model';
+import { WalletService } from '../services/wallet.service';
+import { UserInvestmentService } from '../services/user-investment.service';
+import Deposit from '../models/deposit.model';
+import Withdrawal from '../models/withdrawal.model';
+import mongoose from 'mongoose';
 
 export default class UserController {
   public static async deleteUserByAdmin(req: Request, res: Response): Promise<void> {
@@ -219,6 +224,146 @@ export default class UserController {
       res.status(500).json({
         success: false,
         error: 'Failed to fetch user statistics',
+      });
+    }
+  }
+
+  public static async getUserWallet(req: Request, res: Response): Promise<void> {
+    try {
+      const { userId } = req.params;
+
+      if (!mongoose.Types.ObjectId.isValid(userId)) {
+        res.status(400).json({ success: false, error: 'Invalid user ID' });
+        return;
+      }
+
+      const userObjectId = new mongoose.Types.ObjectId(userId);
+
+      // Get wallet balance
+      const balance = await WalletService.checkBalance('user', userObjectId);
+
+      // Get total deposited amount (approved deposits)
+      const totalDepositedResult = await Deposit.aggregate([
+        {
+          $match: {
+            userId: userObjectId,
+            status: 'approved'
+          }
+        },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: '$amount' }
+          }
+        }
+      ]);
+
+      // Get total withdrawn amount (completed withdrawals)
+      const totalWithdrawnResult = await Withdrawal.aggregate([
+        {
+          $match: {
+            userId: userObjectId,
+            status: 'completed'
+          }
+        },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: '$amount' }
+          }
+        }
+      ]);
+
+      const totalDeposited = totalDepositedResult[0]?.total || 0;
+      const totalWithdrawn = totalWithdrawnResult[0]?.total || 0;
+
+      res.status(200).json({
+        success: true,
+        data: {
+          availableBalance: balance,
+          totalDeposited,
+          totalWithdrawn,
+          lastUpdated: new Date().toISOString()
+        }
+      });
+    } catch (error: any) {
+      console.error('Error fetching user wallet:', error);
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch user wallet data',
+      });
+    }
+  }
+
+  public static async getUserInvestments(req: Request, res: Response): Promise<void> {
+    try {
+      const { userId } = req.params;
+
+      if (!mongoose.Types.ObjectId.isValid(userId)) {
+        res.status(400).json({ success: false, error: 'Invalid user ID' });
+        return;
+      }
+
+      const userObjectId = new mongoose.Types.ObjectId(userId);
+
+      const result = await UserInvestmentService.getUserInvestments(userObjectId);
+
+      // Transform the data to match frontend expectations
+      const investments = result.investments.map(investment => ({
+        id: investment._id.toString(),
+        companyName: (investment.companyId as any)?.name || 'Unknown Company',
+        sharesOwned: investment.sharesOwned,
+        investedAmount: investment.totalInvested,
+        currentValue: investment.totalInvested + investment.totalInterestPaid,
+        interestEarned: investment.totalInterestPaid,
+        status: investment.status,
+        investmentDate: investment.investmentDate.toISOString()
+      }));
+
+      res.status(200).json({
+        success: true,
+        data: investments
+      });
+    } catch (error: any) {
+      console.error('Error fetching user investments:', error);
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch user investments',
+      });
+    }
+  }
+
+  public static async getUserInvestmentSummary(req: Request, res: Response): Promise<void> {
+    try {
+      const { userId } = req.params;
+
+      if (!mongoose.Types.ObjectId.isValid(userId)) {
+        res.status(400).json({ success: false, error: 'Invalid user ID' });
+        return;
+      }
+
+      const userObjectId = new mongoose.Types.ObjectId(userId);
+
+      const result = await UserInvestmentService.getUserInvestments(userObjectId);
+
+      // Calculate summary
+      const summary = {
+        totalInvested: result.summary.totalInvested,
+        totalCurrentValue: result.summary.totalInvested + result.summary.totalInterestPaid, // Current value = principal + earned interest
+        totalProfit: result.summary.totalInterestPaid,
+        totalSharesOwned: result.investments.reduce((sum, inv) => sum + inv.sharesOwned, 0),
+        activeInvestments: result.summary.activeInvestments
+      };
+
+      res.status(200).json({
+        success: true,
+        data: summary
+      });
+    } catch (error: any) {
+      console.error('Error fetching user investment summary:', error);
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch user investment summary',
       });
     }
   }

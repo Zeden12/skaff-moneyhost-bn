@@ -26,4 +26,9 @@ router.get('/verified', protect, isAdmin, UserController.getAllVerifiedUsers);
 // Admin statistics
 router.get('/stats', protect, isAdmin, UserController.getUserStats);
 
+// Admin user data routes
+router.get('/:userId/wallet', protect, isAdmin, UserController.getUserWallet);
+router.get('/:userId/investments', protect, isAdmin, UserController.getUserInvestments);
+router.get('/:userId/investment-summary', protect, isAdmin, UserController.getUserInvestmentSummary);
+
 export default router;

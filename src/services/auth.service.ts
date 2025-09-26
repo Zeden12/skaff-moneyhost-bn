@@ -174,9 +174,7 @@ export default class AuthService {
 
       // Set token expiration (1 hour from now)
       const expirationDate = new Date();
-      expirationDate.setMinutes(
-        expirationDate.getMinutes() + parseInt(config.passwordResetExpires)
-      );
+      expirationDate.setMinutes(expirationDate.getMinutes() + 10);
 
       // Save token and expiration to user
       user.resetPasswordToken = hashedToken;
