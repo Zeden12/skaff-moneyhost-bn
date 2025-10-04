@@ -2,6 +2,7 @@ import User from '../models/user.model';
 import UserInvestment from '../models/user-investment.model';
 import GlobalInvestmentPeriod from '../models/global-investment-period.model';
 import Share from '../models/share.model';
+import Agent from '../models/agent.model';
 import emailService from '../utils/email.utils';
 
 export default class UserService {
@@ -27,13 +28,59 @@ export default class UserService {
 
   public static async getAllAgents(page: number, limit: number) {
     const skip = (page - 1) * limit;
+
+    // Get agents with populated user data
     const [agents, total] = await Promise.all([
-      User.find({ role: 'agent' }).skip(skip).limit(limit),
-      User.countDocuments({ role: 'agent' }),
+      Agent.find({})
+        .populate({
+          path: 'user',
+          model: 'User',
+          select: 'firstName lastName email phone isBanned wallet'
+        })
+        .skip(skip)
+        .limit(limit),
+      Agent.countDocuments({}),
     ]);
+
+    // Transform to the expected format
+    const formattedAgents = agents.map(agent => {
+      const user = agent.user as any; // Type assertion for populated user
+      let walletObj: any = {};
+      if (user?.wallet) {
+        if (typeof user.wallet === "string") {
+          try {
+            walletObj = JSON.parse(user.wallet);
+          } catch {
+            walletObj = {};
+          }
+        } else if (typeof user.wallet === "object") {
+          walletObj = user.wallet;
+        }
+      }
+
+      return {
+        _id: user?._id || agent._id,
+        firstName: user?.firstName || '',
+        lastName: user?.lastName || '',
+        email: user?.email || agent.email,
+        phone: user?.phone || agent.phone,
+        role: 'agent',
+        isVerified: user?.isVerified || false,
+        isEmailVerified: user?.isEmailVerified || false,
+        isBanned: user?.isBanned || false,
+        createdAt: user?.createdAt || agent.createdAt,
+        updatedAt: user?.updatedAt || agent.updatedAt,
+        wallet: user?.wallet || null,
+        agentStatus: agent.status,
+        branchName: agent.branchName,
+        location: agent.location,
+        agentPhone: agent.phone,
+      };
+    });
+
     return {
       success: true,
-      data: agents,
+      data: formattedAgents,
       page,
       limit,
       totalPages: Math.ceil(total / limit),
