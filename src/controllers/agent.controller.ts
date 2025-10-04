@@ -63,6 +63,41 @@ export default class AgentController {
     }
 
     /**
+     * GET /api/agent/invite-details - Get agent invite details for auto-completion
+     */
+    public static async getAgentInviteDetails(req: Request, res: Response): Promise<void> {
+      try {
+        const { agentId, token } = req.query as { agentId: string; token: string };
+
+        if (!agentId || !token) {
+          res.status(400).json({ success: false, message: 'Missing agentId or token parameters' });
+          return;
+        }
+
+        const agent = await AgentService.validateAgentInvite(agentId, token);
+
+        const inviteDetails = {
+          branchName: agent.branchName,
+          location: agent.location,
+          phone: agent.phone,
+          email: agent.email,
+        };
+
+        res.status(200).json({
+          success: true,
+          data: inviteDetails,
+          message: 'Agent invite details fetched successfully'
+        });
+      } catch (error) {
+        res.status(400).json({
+          success: false,
+          message: 'Invalid invite token',
+          error: (error as Error).message,
+        });
+      }
+    }
+
+    /**
      * GET /api/agents/dashboard - Get agent dashboard data
      */
     public static async getAgentDashboard(req: Request, res: Response): Promise<void> {

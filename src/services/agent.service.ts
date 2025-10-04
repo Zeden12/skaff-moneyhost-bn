@@ -31,12 +31,37 @@ export default class AgentService {
       location,
       phone,
       email,
+      status: 'invited',
       inviteToken,
       inviteTokenExpires,
     });
 
     const registrationLink = `${config.clientUrl}/register-agent?agentId=${agent._id}&token=${inviteToken}`;
     await emailService.sendAgentInviteEmail(email, registrationLink);
+    return agent;
+  }
+
+  /**
+   * Validate agent invite token and return agent details
+   */
+  public static async validateAgentInvite(agentId: string, token: string): Promise<IAgent> {
+    const agent = await Agent.findById(agentId);
+    if (!agent) {
+      throw new Error('Agent not found');
+    }
+
+    if (agent.status !== 'invited') {
+      throw new Error('Agent invitation has already been used or is invalid');
+    }
+
+    if (!agent.inviteToken || agent.inviteToken !== token) {
+      throw new Error('Invalid invite token');
+    }
+
+    if (!agent.inviteTokenExpires || agent.inviteTokenExpires < new Date()) {
+      throw new Error('Invite token has expired');
+    }
+
     return agent;
   }
   
