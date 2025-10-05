@@ -20,6 +20,13 @@ export interface IAgentDashboard {
   usersServed: number;
 }
 
+export interface IAgentStats {
+  totalAgents: number;
+  registeredAgents: number;
+  pendingInvitations: number;
+  expiredInvitations: number;
+}
+
 export default class AgentService {
   public static async createAgentByAdmin(data: IAgentCreationData): Promise<IAgent> {
     const { branchName, location, phone, email } = data;
@@ -163,5 +170,45 @@ export default class AgentService {
       agent.usersServed = count;
       await agent.save();
     }
+  }
+
+  /**
+   * Get agent registration statistics
+   */
+  public static async getAgentStats(): Promise<IAgentStats> {
+    const now = new Date();
+
+    // Get all counts in parallel
+    const [
+      totalAgents,
+      registeredAgents,
+      pendingInvitations,
+      expiredInvitations
+    ] = await Promise.all([
+      // Total agents (all time)
+      Agent.countDocuments({}),
+
+      // Registered agents
+      Agent.countDocuments({ status: 'registered' }),
+
+      // Pending invitations (invited but not expired)
+      Agent.countDocuments({
+        status: 'invited',
+        inviteTokenExpires: { $gt: now }
+      }),
+
+      // Expired invitations (invited but expired)
+      Agent.countDocuments({
+        status: 'invited',
+        inviteTokenExpires: { $lt: now }
+      })
+    ]);
+
+    return {
+      totalAgents,
+      registeredAgents,
+      pendingInvitations,
+      expiredInvitations
+    };
   }
 }

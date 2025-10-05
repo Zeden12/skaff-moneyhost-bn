@@ -13,6 +13,7 @@ router.get('/wallet', protect, isUser, UserSearchController.getWalletBalance);
 router.delete('/:id', protect, isAdmin, UserController.deleteUserByAdmin);
 router.get('/users', protect, isAdmin, UserController.getAllUsers);
 router.get('/agents', protect, isAdmin, UserController.getAllAgents);
+router.get('/agents/stats', protect, isAdmin, UserController.getAgentStats);
 router.get('/investors', protect, isAdmin, UserController.getAllInvestors);
 router.patch('/ban/:id', protect, isAdmin, requireOTP('general'), UserController.banUser);
 router.patch('/unban/:id', protect, isAdmin, requireOTP('general'), UserController.unbanUser);

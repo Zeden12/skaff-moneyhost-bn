@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import UserService from '../services/user.service';
+import AgentService from '../services/agent.service';
 import LogUtils from '../utils/log.utils';
 import User from '../models/user.model';
 import { WalletService } from '../services/wallet.service';
@@ -44,6 +45,15 @@ export default class UserController {
       res.status(200).json(agents);
     } catch (error) {
       res.status(500).json({ success: false, error: 'Failed to fetch agents' });
+    }
+  }
+
+  public static async getAgentStats(req: Request, res: Response): Promise<void> {
+    try {
+      const stats = await AgentService.getAgentStats();
+      res.status(200).json({ success: true, data: stats });
+    } catch (error) {
+      res.status(500).json({ success: false, error: 'Failed to fetch agent statistics' });
     }
   }
 
