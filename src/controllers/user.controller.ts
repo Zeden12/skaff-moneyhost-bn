@@ -34,7 +34,13 @@ export default class UserController {
     try {
       const page = parseInt(req.query.page as string) || 1;
       const limit = parseInt(req.query.limit as string) || 10;
-      const agents = await UserService.getAllAgents(page, limit);
+      const filters = {
+        name: req.query.name as string || '',
+        email: req.query.email as string || '',
+        location: req.query.location as string || '',
+        status: req.query.status as string || '',
+      };
+      const agents = await UserService.getAllAgents(page, limit, filters);
       res.status(200).json(agents);
     } catch (error) {
       res.status(500).json({ success: false, error: 'Failed to fetch agents' });

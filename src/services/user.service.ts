@@ -26,12 +26,22 @@ export default class UserService {
     };
   }
 
-  public static async getAllAgents(page: number, limit: number) {
+  public static async getAllAgents(page: number, limit: number, filters: { name: string; email: string; location: string; status: string } = { name: '', email: '', location: '', status: '' }) {
     const skip = (page - 1) * limit;
+
+    // Build filter query for agents
+    const agentFilter: any = {};
+
+    // Filter by agent status if provided
+    if (filters.status && filters.status !== '') {
+      if (filters.status === 'invited' || filters.status === 'registered') {
+        agentFilter.status = filters.status;
+      }
+    }
 
     // Get agents with populated user data
     const [agents, total] = await Promise.all([
-      Agent.find({})
+      Agent.find(agentFilter)
         .populate({
           path: 'user',
           model: 'User',
@@ -39,12 +49,12 @@ export default class UserService {
         })
         .skip(skip)
         .limit(limit),
-      Agent.countDocuments({}),
+      Agent.countDocuments(agentFilter),
     ]);
 
-    // Transform to the expected format
-    const formattedAgents = agents.map(agent => {
-      const user = agent.user as any; // Type assertion for populated user
+    // Apply client-side filters for name, email, location (since they're on the user, not agent)
+    let filteredAgents = agents.map(agent => {
+      const user = agent.user as any;
       let walletObj: any = {};
       if (user?.wallet) {
         if (typeof user.wallet === "string") {
@@ -78,9 +88,37 @@ export default class UserService {
       };
     });
 
+    // Apply text-based filters
+    if (filters.name && filters.name !== '') {
+      filteredAgents = filteredAgents.filter(agent =>
+        `${agent.firstName} ${agent.lastName}`.toLowerCase().includes(filters.name.toLowerCase())
+      );
+    }
+
+    if (filters.email && filters.email !== '') {
+      filteredAgents = filteredAgents.filter(agent =>
+        agent.email.toLowerCase().includes(filters.email.toLowerCase())
+      );
+    }
+
+    if (filters.location && filters.location !== '') {
+      filteredAgents = filteredAgents.filter(agent =>
+        agent.location.toLowerCase().includes(filters.location.toLowerCase())
+      );
+    }
+
+    // For account status filtering (enabled/disabled maps to isBanned)
+    if (filters.status && filters.status !== '' && filters.status !== 'invited' && filters.status !== 'registered') {
+      if (filters.status === 'enabled') {
+        filteredAgents = filteredAgents.filter(agent => !agent.isBanned);
+      } else if (filters.status === 'disabled') {
+        filteredAgents = filteredAgents.filter(agent => agent.isBanned);
+      }
+    }
+
     return {
       success: true,
-      data: formattedAgents,
+      data: filteredAgents,
       page,
       limit,
       totalPages: Math.ceil(total / limit),
