@@ -27,6 +27,13 @@ export interface IAgentStats {
   expiredInvitations: number;
 }
 
+export interface IAgentTransactionStats {
+  totalDepositsProcessed: number;
+  totalWithdrawalsProcessed: number;
+  depositsApproved: number;
+  withdrawalsApproved: number;
+}
+
 export default class AgentService {
   public static async createAgentByAdmin(data: IAgentCreationData): Promise<IAgent> {
     const { branchName, location, phone, email } = data;
@@ -210,5 +217,62 @@ export default class AgentService {
       pendingInvitations,
       expiredInvitations
     };
+  }
+
+  /**
+   * Get detailed transaction statistics for a specific agent
+   */
+  public static async getAgentTransactionStats(agentUserId: mongoose.Types.ObjectId): Promise<IAgentTransactionStats> {
+    // Get deposit statistics (approved deposits)
+    const depositStats = await Deposit.aggregate([
+      {
+        $match: {
+          agentUserId: agentUserId,
+          status: 'approved'
+        }
+      },
+      {
+        $group: {
+          _id: null,
+          totalAmount: { $sum: '$amount' },
+          count: { $sum: 1 }
+        }
+      }
+    ]);
+
+    // Get withdrawal statistics (completed withdrawals)
+    const withdrawalStats = await Withdrawal.aggregate([
+      {
+        $match: {
+          agentUserId: agentUserId,
+          status: 'completed'
+        }
+      },
+      {
+        $group: {
+          _id: null,
+          totalAmount: { $sum: '$amount' },
+          count: { $sum: 1 }
+        }
+      }
+    ]);
+
+    const depositsResult = depositStats.length > 0 ? depositStats[0] : { totalAmount: 0, count: 0 };
+    const withdrawalsResult = withdrawalStats.length > 0 ? withdrawalStats[0] : { totalAmount: 0, count: 0 };
+
+    return {
+      totalDepositsProcessed: depositsResult.totalAmount,
+      totalWithdrawalsProcessed: withdrawalsResult.totalAmount,
+      depositsApproved: depositsResult.count,
+      withdrawalsApproved: withdrawalsResult.count
+    };
+  }
+
+
+  /**
+   * Find agent by user ID
+   */
+  public static async findAgentByUserId(userId: string | mongoose.Types.ObjectId): Promise<IAgent | null> {
+    return Agent.findOne({ user: userId });
   }
 }

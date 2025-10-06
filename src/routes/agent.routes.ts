@@ -14,5 +14,7 @@ router.get('/', protect, AgentController.getAllAgents);
 router.get('/invite-details', AgentController.getAgentInviteDetails);
 // GET /api/agents/dashboard - Agent gets their dashboard data
 router.get('/dashboard', protect, isAgent, AgentController.getAgentDashboard);
+// GET /api/agents/transaction-stats/:agentId - Get transaction statistics for a specific agent
+router.get('/transaction-stats/:agentId', protect, AgentController.getAgentTransactionStats);
 
 export default router;
