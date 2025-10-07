@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import User, { IUser } from '../models/user.model';
 import Company from '../models/company.model';
 import Agent from '../models/agent.model';
+import AgentService from './agent.service';
 import { Types } from 'mongoose';
 import config from '../config/env.config';
 import emailService from '../utils/email.utils';
@@ -174,9 +175,7 @@ export default class AuthService {
 
       // Set token expiration (1 hour from now)
       const expirationDate = new Date();
-      expirationDate.setMinutes(
-        expirationDate.getMinutes() + parseInt(config.passwordResetExpires)
-      );
+      expirationDate.setMinutes(expirationDate.getMinutes() + 10);
 
       // Save token and expiration to user
       user.resetPasswordToken = hashedToken;
@@ -270,17 +269,9 @@ export default class AuthService {
     phone: string;
     password: string;
   }): Promise<IUser> {
-    // Find agent
-    const agent = await Agent.findById(agentId);
-    if (!agent) {
-      throw new Error('Agent not found');
-    }
-    if (!agent.inviteToken || agent.inviteToken !== token) {
-      throw new Error('Invalid or expired invite token');
-    }
-    if (!agent.inviteTokenExpires || agent.inviteTokenExpires < new Date()) {
-      throw new Error('Invite token has expired');
-    }
+    // Validate invite token and get agent
+    const agent = await AgentService.validateAgentInvite(agentId, token);
+
     // Check if user already exists for this agent
     const existingUser = await User.findOne({ email: agent.email });
     if (existingUser) {
@@ -309,6 +300,7 @@ export default class AuthService {
     agent.user = user._id;
     agent.inviteToken = undefined;
     agent.inviteTokenExpires = undefined;
+    agent.status = 'registered';
     await agent.save();
     return user;
   }

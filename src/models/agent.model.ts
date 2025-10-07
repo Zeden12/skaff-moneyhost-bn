@@ -7,6 +7,7 @@ export interface IAgent extends Document {
   email: string;
   usersServed: number;
   isBanned: boolean;
+  status: 'invited' | 'registered';
   createdAt: Date;
   updatedAt: Date;
   user?: mongoose.Types.ObjectId;
@@ -22,6 +23,7 @@ const AgentSchema = new Schema(
     email: String,
     usersServed: { type: Number, default: 0 },
     isBanned: { type: Boolean, default: false },
+    status: { type: String, enum: ['invited', 'registered'], default: 'invited' },
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     inviteToken: { type: String },
     inviteTokenExpires: { type: Date },

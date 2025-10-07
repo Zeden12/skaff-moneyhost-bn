@@ -105,7 +105,7 @@ class EmailService {
         <p>Congratulations! Your account has been approved by an administrator.</p>
         <p>You can now access all features of the Skaff Money Host platform.</p>
         <div style="text-align: center; margin: 30px 0;">
-          <a href="${config.clientUrl}/login" style="background-color: rgb(14, 40, 68); color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; font-weight: bold;">Login to Your Account</a>
+          <a href="${config.clientUrl}/auth/login" style="background-color: rgb(14, 40, 68); color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; font-weight: bold;">Login to Your Account</a>
         </div>
         <p>Thank you for choosing Skaff Money Host!</p>
       </div>

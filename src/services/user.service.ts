@@ -2,6 +2,7 @@ import User from '../models/user.model';
 import UserInvestment from '../models/user-investment.model';
 import GlobalInvestmentPeriod from '../models/global-investment-period.model';
 import Share from '../models/share.model';
+import Agent from '../models/agent.model';
 import emailService from '../utils/email.utils';
 
 export default class UserService {
@@ -25,15 +26,99 @@ export default class UserService {
     };
   }
 
-  public static async getAllAgents(page: number, limit: number) {
+  public static async getAllAgents(page: number, limit: number, filters: { name: string; email: string; location: string; status: string } = { name: '', email: '', location: '', status: '' }) {
     const skip = (page - 1) * limit;
+
+    // Build filter query for agents
+    const agentFilter: any = {};
+
+    // Filter by agent status if provided
+    if (filters.status && filters.status !== '') {
+      if (filters.status === 'invited' || filters.status === 'registered') {
+        agentFilter.status = filters.status;
+      }
+    }
+
+    // Get agents with populated user data
     const [agents, total] = await Promise.all([
-      User.find({ role: 'agent' }).skip(skip).limit(limit),
-      User.countDocuments({ role: 'agent' }),
+      Agent.find(agentFilter)
+        .populate({
+          path: 'user',
+          model: 'User',
+          select: 'firstName lastName email phone isBanned wallet'
+        })
+        .skip(skip)
+        .limit(limit),
+      Agent.countDocuments(agentFilter),
     ]);
+
+    // Apply client-side filters for name, email, location (since they're on the user, not agent)
+    let filteredAgents = agents.map(agent => {
+      const user = agent.user as any;
+      let walletObj: any = {};
+      if (user?.wallet) {
+        if (typeof user.wallet === "string") {
+          try {
+            walletObj = JSON.parse(user.wallet);
+          } catch {
+            walletObj = {};
+          }
+        } else if (typeof user.wallet === "object") {
+          walletObj = user.wallet;
+        }
+      }
+
+      return {
+        _id: user?._id || agent._id,
+        firstName: user?.firstName || '',
+        lastName: user?.lastName || '',
+        email: user?.email || agent.email,
+        phone: user?.phone || agent.phone,
+        role: 'agent',
+        isVerified: user?.isVerified || false,
+        isEmailVerified: user?.isEmailVerified || false,
+        isBanned: user?.isBanned || false,
+        createdAt: user?.createdAt || agent.createdAt,
+        updatedAt: user?.updatedAt || agent.updatedAt,
+        wallet: user?.wallet || null,
+        agentStatus: agent.status,
+        branchName: agent.branchName,
+        location: agent.location,
+        agentPhone: agent.phone,
+      };
+    });
+
+    // Apply text-based filters
+    if (filters.name && filters.name !== '') {
+      filteredAgents = filteredAgents.filter(agent =>
+        `${agent.firstName} ${agent.lastName}`.toLowerCase().includes(filters.name.toLowerCase())
+      );
+    }
+
+    if (filters.email && filters.email !== '') {
+      filteredAgents = filteredAgents.filter(agent =>
+        agent.email.toLowerCase().includes(filters.email.toLowerCase())
+      );
+    }
+
+    if (filters.location && filters.location !== '') {
+      filteredAgents = filteredAgents.filter(agent =>
+        agent.location.toLowerCase().includes(filters.location.toLowerCase())
+      );
+    }
+
+    // For account status filtering (enabled/disabled maps to isBanned)
+    if (filters.status && filters.status !== '' && filters.status !== 'invited' && filters.status !== 'registered') {
+      if (filters.status === 'enabled') {
+        filteredAgents = filteredAgents.filter(agent => !agent.isBanned);
+      } else if (filters.status === 'disabled') {
+        filteredAgents = filteredAgents.filter(agent => agent.isBanned);
+      }
+    }
+
     return {
       success: true,
-      data: agents,
+      data: filteredAgents,
       page,
       limit,
       totalPages: Math.ceil(total / limit),

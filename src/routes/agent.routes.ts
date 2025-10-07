@@ -10,7 +10,11 @@ const router = express.Router();
 router.post('/', protect, isAdmin, validateAgentCreation, AgentController.createAgentByAdmin);
 // GET /api/agents - Admin/User retrieves list of agents
 router.get('/', protect, AgentController.getAllAgents);
+// GET /api/agents/invite-details - Get agent invite details for auto-completion
+router.get('/invite-details', AgentController.getAgentInviteDetails);
 // GET /api/agents/dashboard - Agent gets their dashboard data
 router.get('/dashboard', protect, isAgent, AgentController.getAgentDashboard);
+// GET /api/agents/transaction-stats/:agentId - Get transaction statistics for a specific agent
+router.get('/transaction-stats/:agentId', protect, AgentController.getAgentTransactionStats);
 
 export default router;

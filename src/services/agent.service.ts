@@ -20,6 +20,20 @@ export interface IAgentDashboard {
   usersServed: number;
 }
 
+export interface IAgentStats {
+  totalAgents: number;
+  registeredAgents: number;
+  pendingInvitations: number;
+  expiredInvitations: number;
+}
+
+export interface IAgentTransactionStats {
+  totalDepositsProcessed: number;
+  totalWithdrawalsProcessed: number;
+  depositsApproved: number;
+  withdrawalsApproved: number;
+}
+
 export default class AgentService {
   public static async createAgentByAdmin(data: IAgentCreationData): Promise<IAgent> {
     const { branchName, location, phone, email } = data;
@@ -31,12 +45,37 @@ export default class AgentService {
       location,
       phone,
       email,
+      status: 'invited',
       inviteToken,
       inviteTokenExpires,
     });
 
     const registrationLink = `${config.clientUrl}/register-agent?agentId=${agent._id}&token=${inviteToken}`;
     await emailService.sendAgentInviteEmail(email, registrationLink);
+    return agent;
+  }
+
+  /**
+   * Validate agent invite token and return agent details
+   */
+  public static async validateAgentInvite(agentId: string, token: string): Promise<IAgent> {
+    const agent = await Agent.findById(agentId);
+    if (!agent) {
+      throw new Error('Agent not found');
+    }
+
+    if (agent.status !== 'invited') {
+      throw new Error('Agent invitation has already been used or is invalid');
+    }
+
+    if (!agent.inviteToken || agent.inviteToken !== token) {
+      throw new Error('Invalid invite token');
+    }
+
+    if (!agent.inviteTokenExpires || agent.inviteTokenExpires < new Date()) {
+      throw new Error('Invite token has expired');
+    }
+
     return agent;
   }
   
@@ -138,5 +177,102 @@ export default class AgentService {
       agent.usersServed = count;
       await agent.save();
     }
+  }
+
+  /**
+   * Get agent registration statistics
+   */
+  public static async getAgentStats(): Promise<IAgentStats> {
+    const now = new Date();
+
+    // Get all counts in parallel
+    const [
+      totalAgents,
+      registeredAgents,
+      pendingInvitations,
+      expiredInvitations
+    ] = await Promise.all([
+      // Total agents (all time)
+      Agent.countDocuments({}),
+
+      // Registered agents
+      Agent.countDocuments({ status: 'registered' }),
+
+      // Pending invitations (invited but not expired)
+      Agent.countDocuments({
+        status: 'invited',
+        inviteTokenExpires: { $gt: now }
+      }),
+
+      // Expired invitations (invited but expired)
+      Agent.countDocuments({
+        status: 'invited',
+        inviteTokenExpires: { $lt: now }
+      })
+    ]);
+
+    return {
+      totalAgents,
+      registeredAgents,
+      pendingInvitations,
+      expiredInvitations
+    };
+  }
+
+  /**
+   * Get detailed transaction statistics for a specific agent
+   */
+  public static async getAgentTransactionStats(agentUserId: mongoose.Types.ObjectId): Promise<IAgentTransactionStats> {
+    // Get deposit statistics (approved deposits)
+    const depositStats = await Deposit.aggregate([
+      {
+        $match: {
+          agentUserId: agentUserId,
+          status: 'approved'
+        }
+      },
+      {
+        $group: {
+          _id: null,
+          totalAmount: { $sum: '$amount' },
+          count: { $sum: 1 }
+        }
+      }
+    ]);
+
+    // Get withdrawal statistics (completed withdrawals)
+    const withdrawalStats = await Withdrawal.aggregate([
+      {
+        $match: {
+          agentUserId: agentUserId,
+          status: 'completed'
+        }
+      },
+      {
+        $group: {
+          _id: null,
+          totalAmount: { $sum: '$amount' },
+          count: { $sum: 1 }
+        }
+      }
+    ]);
+
+    const depositsResult = depositStats.length > 0 ? depositStats[0] : { totalAmount: 0, count: 0 };
+    const withdrawalsResult = withdrawalStats.length > 0 ? withdrawalStats[0] : { totalAmount: 0, count: 0 };
+
+    return {
+      totalDepositsProcessed: depositsResult.totalAmount,
+      totalWithdrawalsProcessed: withdrawalsResult.totalAmount,
+      depositsApproved: depositsResult.count,
+      withdrawalsApproved: withdrawalsResult.count
+    };
+  }
+
+
+  /**
+   * Find agent by user ID
+   */
+  public static async findAgentByUserId(userId: string | mongoose.Types.ObjectId): Promise<IAgent | null> {
+    return Agent.findOne({ user: userId });
   }
 }
