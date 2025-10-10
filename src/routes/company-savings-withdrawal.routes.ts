@@ -25,6 +25,12 @@ router.get(
   validateGetSavingsHistory,
   CompanySavingsWithdrawalController.getCompanyWithdrawalHistory
 );
+router.get(
+  '/pending',
+  protect,
+  protectCompany,
+  CompanySavingsWithdrawalController.getCompanyPendingWithdrawals
+);
 
 // Admin routes (require admin authentication)
 router.get(

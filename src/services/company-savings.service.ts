@@ -1,4 +1,5 @@
 import CompanySavings, { ICompanySavings } from '../models/company-savings.model';
+import CompanySavingsWithdrawal from '../models/company-savings-withdrawal.model';
 import Company from '../models/company.model';
 import Wallet from '../models/wallet.model';
 import mongoose from 'mongoose';
@@ -248,7 +249,7 @@ export default class CompanySavingsService {
       throw new NotFoundError('Company not found');
     }
 
-    const [totalDeposits, totalWithdrawals, transactionCount] = await Promise.all([
+    const [totalDeposits, totalWithdrawals, transactionCount, pendingWithdrawals] = await Promise.all([
       CompanySavings.aggregate([
         {
           $match: { companyId: new mongoose.Types.ObjectId(companyId), transactionType: 'deposit' },
@@ -265,6 +266,16 @@ export default class CompanySavingsService {
         { $group: { _id: null, total: { $sum: '$amount' } } },
       ]),
       CompanySavings.countDocuments({ companyId }),
+      // Calculate pending withdrawals from withdrawal requests
+      CompanySavingsWithdrawal.aggregate([
+        {
+          $match: { 
+            companyId: new mongoose.Types.ObjectId(companyId), 
+            status: { $in: ['pending', 'admin_approved'] }
+          },
+        },
+        { $group: { _id: null, total: { $sum: '$amount' } } },
+      ]),
     ]);
 
     return {
@@ -272,6 +283,7 @@ export default class CompanySavingsService {
       currentSavingsBalance: company.savingsBalance,
       totalDeposited: totalDeposits[0]?.total || 0,
       totalWithdrawn: totalWithdrawals[0]?.total || 0,
+      pendingWithdrawals: pendingWithdrawals[0]?.total || 0,
       transactionCount,
     };
   }

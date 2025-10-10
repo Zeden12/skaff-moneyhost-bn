@@ -209,6 +209,31 @@ export default class CompanySavingsWithdrawalController {
   }
 
   /**
+   * Company gets their pending withdrawal requests
+   */
+  public static async getCompanyPendingWithdrawals(req: Request, res: Response): Promise<void> {
+    try {
+      const companyId = req.companyId!; // Middleware ensures this exists
+
+      const pendingWithdrawals = await CompanySavingsWithdrawalService.getCompanyPendingWithdrawals(companyId);
+
+      res.status(200).json({
+        success: true,
+        message: 'Pending withdrawals retrieved successfully',
+        data: pendingWithdrawals,
+      });
+    } catch (error) {
+      console.error('Error in getCompanyPendingWithdrawals:', error);
+
+      if (error instanceof NotFoundError) {
+        res.status(404).json({ success: false, error: error.message });
+      } else {
+        res.status(500).json({ success: false, error: 'Internal server error' });
+      }
+    }
+  }
+
+  /**
    * Get withdrawal request by ID
    */
   public static async getWithdrawalById(req: Request, res: Response): Promise<void> {

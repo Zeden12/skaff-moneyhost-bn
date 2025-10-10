@@ -4,7 +4,7 @@ import { Request, Response, NextFunction } from 'express';
 // Schema for generating OTP
 const generateOTPSchema = z.object({
   body: z.object({
-    purpose: z.enum(['withdrawal', 'transfer', 'investment', 'general', 'company-payouts'], {
+    purpose: z.enum(['withdrawal', 'transfer', 'investment', 'general', 'company-payouts', 'company-savings'], {
       required_error: 'Purpose is required',
       invalid_type_error: 'Invalid purpose type',
     }),
@@ -29,7 +29,7 @@ const verifyOTPSchema = z.object({
       })
       .length(6, 'OTP must be 6 digits')
       .regex(/^\d{6}$/, 'OTP must contain only numbers'),
-    purpose: z.enum(['withdrawal', 'transfer', 'investment', 'general', 'company-payouts'], {
+    purpose: z.enum(['withdrawal', 'transfer', 'investment', 'general', 'company-payouts', 'company-savings'], {
       required_error: 'Purpose is required',
       invalid_type_error: 'Invalid purpose type',
     }),
@@ -39,7 +39,7 @@ const verifyOTPSchema = z.object({
 // Schema for resending OTP
 const resendOTPSchema = z.object({
   body: z.object({
-    purpose: z.enum(['withdrawal', 'transfer', 'investment', 'general', 'company-payouts'], {
+    purpose: z.enum(['withdrawal', 'transfer', 'investment', 'general', 'company-payouts', 'company-savings'], {
       required_error: 'Purpose is required',
       invalid_type_error: 'Invalid purpose type',
     }),

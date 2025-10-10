@@ -283,4 +283,28 @@ export default class CompanySavingsWithdrawalService {
 
     return withdrawal;
   }
+
+  /**
+   * Get company's pending withdrawal requests
+   */
+  public static async getCompanyPendingWithdrawals(companyId: string): Promise<ICompanySavingsWithdrawal[]> {
+    if (!companyId) {
+      throw new ValidationError('Company ID is required');
+    }
+
+    // Verify company exists
+    const company = await Company.findById(companyId);
+    if (!company) {
+      throw new NotFoundError('Company not found');
+    }
+
+    const pendingWithdrawals = await CompanySavingsWithdrawal.find({
+      companyId: new mongoose.Types.ObjectId(companyId),
+      status: { $in: ['pending', 'admin_approved'] }
+    })
+      .populate('adminApprovedBy', 'firstName lastName email')
+      .sort({ createdAt: -1 });
+
+    return pendingWithdrawals;
+  }
 }
