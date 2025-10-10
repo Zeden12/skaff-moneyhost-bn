@@ -302,11 +302,12 @@ export class InvestmentRoundController {
    */
   static async updateInvestmentRoundStatuses(req: Request, res: Response): Promise<void> {
     try {
-      // Note: This functionality would need to be implemented in InvestmentService
-      // For now, we'll return a placeholder response
+      const result = await InvestmentService.updateInvestmentRoundStatuses();
+      
       res.status(200).json({
         success: true,
-        message: 'Investment round statuses update functionality not yet implemented',
+        message: 'Investment round statuses updated successfully',
+        data: result,
       });
     } catch (error) {
       res.status(500).json({

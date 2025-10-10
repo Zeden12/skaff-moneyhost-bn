@@ -16,6 +16,8 @@ export class UserInvestmentService {
       status?: string;
       companyId?: string;
       globalPeriodId?: string;
+      page?: number;
+      limit?: number;
     }
   ): Promise<{
     investments: IUserInvestment[];
@@ -26,6 +28,13 @@ export class UserInvestmentService {
       activeInvestments: number;
       completedInvestments: number; // Changed from maturedInvestments
     };
+    pagination?: {
+      currentPage: number;
+      totalPages: number;
+      totalItems: number;
+      hasNextPage: boolean;
+      hasPrevPage: boolean;
+    };
   }> {
     const query: any = { userId };
 
@@ -33,18 +42,56 @@ export class UserInvestmentService {
     if (filter?.companyId) query.companyId = filter.companyId;
     if (filter?.globalPeriodId) query.globalPeriodId = filter.globalPeriodId;
 
-    const investments = await UserInvestment.find(query)
+    // Get total count for pagination
+    const totalItems = await UserInvestment.countDocuments(query);
+
+    // Handle pagination
+    let investmentsQuery = UserInvestment.find(query)
       .populate('companyId', 'name type location')
       .populate('globalPeriodId', 'title investmentStartDate investmentEndDate maturityDate')
       .populate('investmentRoundId', 'title')
       .sort({ investmentDate: -1 });
 
-    // Calculate summary statistics
-    const summary = investments.reduce(
+    let pagination;
+    if (filter?.page && filter?.limit) {
+      const page = Math.max(1, filter.page);
+      const limit = Math.max(1, Math.min(100, filter.limit)); // Max limit of 100
+      const skip = (page - 1) * limit;
+      
+      investmentsQuery = investmentsQuery.skip(skip).limit(limit);
+      
+      pagination = {
+        currentPage: page,
+        totalPages: Math.ceil(totalItems / limit),
+        totalItems,
+        hasNextPage: page < Math.ceil(totalItems / limit),
+        hasPrevPage: page > 1,
+      };
+    }
+
+    const investments = await investmentsQuery.exec();
+
+    // Calculate summary statistics from ALL investments (not just the paginated ones)
+    const allInvestments = await UserInvestment.find({ userId });
+    const activeInvestments = await UserInvestment.find({ userId, status: 'active' });
+    
+    // Calculate pending interest manually for active investments
+    const totalPendingInterest = activeInvestments.reduce((total, investment) => {
+      const now = new Date();
+      const timeSinceInvestment = now.getTime() - investment.investmentDate.getTime();
+      const daysElapsed = Math.floor(timeSinceInvestment / (1000 * 3600 * 24));
+      const yearsElapsed = daysElapsed / 365;
+
+      const totalAccumulated = investment.totalInvested * (investment.interestRate / 100) * yearsElapsed;
+      const pendingForThisInvestment = Math.max(0, totalAccumulated - investment.totalInterestPaid);
+      
+      return total + pendingForThisInvestment;
+    }, 0);
+    
+    const summary = allInvestments.reduce(
       (acc, investment) => {
         acc.totalInvested += investment.totalInvested;
         acc.totalInterestPaid += investment.totalInterestPaid; // Use new field
-        acc.totalPendingInterest += investment.pendingInterest; // Pending interest
 
         if (investment.status === 'active') acc.activeInvestments++;
         if (investment.status === 'withdrawn' || investment.status === 'cancelled') acc.completedInvestments++;
@@ -54,13 +101,32 @@ export class UserInvestmentService {
       {
         totalInvested: 0,
         totalInterestPaid: 0, // Changed from totalExpectedReturn
-        totalPendingInterest: 0, // New field
+        totalPendingInterest, // Use calculated value instead of trying to sum virtual property
         activeInvestments: 0,
         completedInvestments: 0, // Changed from maturedInvestments
       }
     );
 
-    return { investments, summary };
+    // Debug: Log both calculations
+    const activeTotalInvested = activeInvestments.reduce((sum, inv) => sum + inv.totalInvested, 0);
+    const calculatedPendingInterest = allInvestments
+      .filter(inv => inv.status === 'active')
+      .reduce((sum, inv) => {
+        const now = new Date();
+        const timeSinceInvestment = now.getTime() - inv.investmentDate.getTime();
+        const daysElapsed = Math.floor(timeSinceInvestment / (1000 * 3600 * 24));
+        const yearsElapsed = daysElapsed / 365;
+        const totalAccumulated = inv.totalInvested * (inv.interestRate / 100) * yearsElapsed;
+        const pending = Math.max(0, totalAccumulated - inv.totalInterestPaid);
+        return sum + pending;
+      }, 0);
+
+    const result: any = { investments, summary };
+    if (pagination) {
+      result.pagination = pagination;
+    }
+
+    return result;
   }
 
   /**

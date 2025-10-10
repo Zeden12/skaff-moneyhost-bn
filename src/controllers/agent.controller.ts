@@ -52,7 +52,24 @@ export default class AgentController {
     public static async getAllAgents(req: Request, res: Response): Promise<void> {
       try {
         const agents = await AgentService.getAllAgents();
-        res.status(200).json({ success: true, data: agents, message: 'Agents fetched successfully' });
+        
+        // Format agents for frontend dropdown usage
+        const formattedAgents = agents.map((agent: any) => ({
+          _id: agent._id.toString(),
+          branchName: agent.branchName,
+          email: agent.email,
+          user: agent.user ? agent.user._id.toString() : null, // This is the actual User ID
+          phone: agent.phone,
+          location: agent.location,
+          status: agent.status,
+          isBanned: agent.isBanned
+        }));
+        
+        res.status(200).json({ 
+          success: true, 
+          data: formattedAgents, 
+          message: 'Agents fetched successfully' 
+        });
       } catch (error) {
         res.status(500).json({
           success: false,

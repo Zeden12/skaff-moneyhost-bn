@@ -105,15 +105,16 @@ export class UserInvestmentController {
         return;
       }
 
-      const { status, companyId, globalPeriodId } = req.query;
+      const { status, companyId, globalPeriodId, page, limit } = req.query;
 
       const filter: any = {};
       if (status) filter.status = status as string;
       if (companyId) filter.companyId = companyId as string;
       if (globalPeriodId) filter.globalPeriodId = globalPeriodId as string;
+      if (page) filter.page = parseInt(page as string, 10);
+      if (limit) filter.limit = parseInt(limit as string, 10);
 
-      const result = await InvestmentService.getUserInvestments(userId);
-
+      const result = await UserInvestmentService.getUserInvestments(new mongoose.Types.ObjectId(userId), filter);
       res.status(200).json({
         success: true,
         message: 'Investment portfolio retrieved successfully',
@@ -301,16 +302,16 @@ export class UserInvestmentController {
         return;
       }
 
-      const result = await InvestmentService.getUserInvestments(userId);
+      const result = await UserInvestmentService.getUserInvestments(new mongoose.Types.ObjectId(userId));
 
       res.status(200).json({
         success: true,
         message: 'Investment summary retrieved successfully',
         data: {
-          totalInvested: result.totalInvested,
-          totalInterestPaid: result.totalInterestPaid,
-          activeInvestments: result.activeInvestments.length,
-          completedInvestments: result.completedInvestments.length,
+          totalInvested: result.summary.totalInvested,
+          totalInterestPaid: result.summary.totalInterestPaid,
+          activeInvestments: result.summary.activeInvestments,
+          completedInvestments: result.summary.completedInvestments,
         },
       });
     } catch (error) {

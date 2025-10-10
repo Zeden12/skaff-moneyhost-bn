@@ -221,6 +221,32 @@ export default class WithdrawalService {
     return withdrawal;
   }
 
+  public static async getUserPendingWithdrawals(
+    userId?: string, 
+    companyId?: string, 
+    page: number = 1, 
+    limit: number = 10
+  ): Promise<{ withdrawals: IWithdrawal[]; total: number; page: number; totalPages: number }> {
+    const skip = (page - 1) * limit;
+    const query: any = { 
+      status: { $in: ['pending', 'admin_approved'] } // Include pending and admin approved but not agent approved
+    };
+    
+    if (userId) {
+      query.userId = userId;
+    } else if (companyId) {
+      query.companyId = companyId;
+    }
+
+    const withdrawals = await Withdrawal.find(query)
+      .populate('userId companyId agentUserId')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit);
+    const total = await Withdrawal.countDocuments(query);
+    return { withdrawals, total, page, totalPages: Math.ceil(total / limit) };
+  }
+
   public static async getUserWithdrawals(userId: string, page: number = 1, limit: number = 10) {
     const skip = (page - 1) * limit;
 

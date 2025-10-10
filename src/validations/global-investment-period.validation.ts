@@ -27,8 +27,8 @@ export const createGlobalPeriodSchema = z
     message: 'Investment end date must be after start date',
     path: ['investmentEndDate'],
   })
-  .refine((data) => new Date(data.investmentStartDate) > new Date(), {
-    message: 'Investment start date must be in the future',
+  .refine((data) => new Date(data.investmentStartDate) >= new Date(new Date().toDateString()), {
+    message: 'Investment start date cannot be in the past (before today)',
     path: ['investmentStartDate'],
   });
 

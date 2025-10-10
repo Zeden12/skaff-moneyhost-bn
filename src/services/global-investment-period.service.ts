@@ -49,7 +49,7 @@ export class GlobalInvestmentPeriodService {
     const globalPeriod = new GlobalInvestmentPeriod({
       ...data,
       status: startDate <= now ? 'active' : 'upcoming',
-      isActive: false, // Admin needs to manually activate
+      isActive: startDate <= now, // Auto-activate if start date has passed
     });
 
     return await globalPeriod.save();
@@ -65,8 +65,8 @@ export class GlobalInvestmentPeriodService {
       throw new NotFoundError('Global investment period not found');
     }
 
-    if (period.status !== 'upcoming') {
-      throw new ValidationError('Only upcoming periods can be activated');
+    if (!['upcoming', 'active'].includes(period.status)) {
+      throw new ValidationError('Only upcoming or active periods can be activated');
     }
 
     const now = new Date();
@@ -105,6 +105,13 @@ export class GlobalInvestmentPeriodService {
     return await GlobalInvestmentPeriod.findOne({
       isActive: true,
     }).populate('createdBy', 'firstName lastName email');
+  }
+
+  /**
+   * Get specific global period by ID
+   */
+  static async getGlobalPeriodById(periodId: string): Promise<IGlobalInvestmentPeriod | null> {
+    return await GlobalInvestmentPeriod.findById(periodId).populate('createdBy', 'firstName lastName email');
   }
 
   /**

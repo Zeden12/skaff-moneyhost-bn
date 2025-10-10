@@ -80,10 +80,13 @@ export default class AgentService {
   }
   
   /**
-   * Retrieve list of active agents (not banned)
+   * Retrieve list of active agents (not banned) with user field populated
    */
   public static async getAllAgents(): Promise<IAgent[]> {
-    return Agent.find({ isBanned: false });
+    return Agent.find({ 
+      isBanned: false, 
+      user: { $ne: null } // Only return agents with associated user accounts
+    }).populate('user', '_id email firstName lastName');
   }
 
   /**

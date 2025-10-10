@@ -299,6 +299,26 @@ export default class WithdrawalController {
     }
   }
 
+  public static async getUserPendingWithdrawals(req: Request, res: Response) {
+    try {
+      const userId = req.userId;
+      const companyId = req.companyId;
+      
+      if (!userId && !companyId) {
+        return res.status(401).json({ success: false, message: 'User not authenticated' });
+      }
+
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 10;
+
+      const result = await WithdrawalService.getUserPendingWithdrawals(userId, companyId, page, limit);
+      return res.status(200).json({ success: true, data: result, message: 'Pending withdrawals retrieved successfully' });
+    } catch (error) {
+      console.error('Error getting user pending withdrawals:', error);
+      return res.status(500).json({ success: false, message: 'Internal server error' });
+    }
+  }
+
   public static async getUserWithdrawals(req: Request, res: Response) {
     try {
       const userId = req.userId;

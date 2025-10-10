@@ -8,7 +8,7 @@ interface JwtPayload {
   id: string;
   email: string;
   role: string;
-  type?: 'user' | 'company'; // Add type to distinguish between user and company tokens
+  userType?: 'user' | 'company'; // 'userType' to match token structure
 }
 
 declare global {
@@ -42,7 +42,7 @@ export const protect = async (req: Request, res: Response, next: NextFunction) =
     const decoded = jwt.verify(token, config.jwtSecret) as JwtPayload;
 
     // Check if this is a company token
-    if (decoded.type === 'company' || decoded.role === 'company') {
+    if (decoded.userType === 'company' || decoded.role === 'company') {
       // Handle company authentication
       const company = (await Company.findById(decoded.id)) as ICompany | null;
       if (!company) {

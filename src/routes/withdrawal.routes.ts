@@ -51,6 +51,9 @@ router.post('/:id/reject', protect, WithdrawalController.rejectWithdrawal);
 // Get user's withdrawals
 router.get('/user', protect, WithdrawalController.getUserWithdrawals);
 
+// Get pending withdrawals for logged-in user
+router.get('/pending', protect, WithdrawalController.getUserPendingWithdrawals);
+
 // Get agent's withdrawals
 router.get('/agent', protect, isAgent, WithdrawalController.getAgentWithdrawals);
 // Get pending withdrawals for logged-in agent

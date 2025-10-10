@@ -530,6 +530,7 @@ export class WalletService {
   static async getUserSharesStats(userId: mongoose.Types.ObjectId): Promise<{
     totalSharesOwned: number;
     totalInvested: number;
+    totalLifetimeInvestment: number;
     interestEarned: number;
   }> {
     // Get total shares owned from active investments
@@ -546,6 +547,12 @@ export class WalletService {
     ]);
     const totalInvested = investedAgg[0]?.totalInvested || 0;
 
+    const allInvestedAgg = await UserInvestment.aggregate([
+      { $match: { userId } },
+      { $group: { _id: null, totalInvested: { $sum: '$totalInvested' } } }
+    ]);
+    const totalInvestedAll = allInvestedAgg[0]?.totalInvested || 0;
+
     // Get total interest earned from payout history
     const interestAgg = await UserInvestment.aggregate([
       { $match: { userId } },
@@ -555,7 +562,8 @@ export class WalletService {
 
     return {
       totalSharesOwned,
-      totalInvested,
+      totalInvested, // Active investments only
+      totalLifetimeInvestment: totalInvestedAll, // All investments
       interestEarned,
     };
   }

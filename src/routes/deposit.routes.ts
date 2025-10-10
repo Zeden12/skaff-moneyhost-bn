@@ -9,6 +9,9 @@ const router = express.Router();
 // User creates a deposit request
 router.post('/', protect, validateDeposit, DepositController.createDeposit);
 
+// Get pending deposits for logged-in user
+router.get('/pending', protect, DepositController.getUserPendingDeposits);
+
 // Agent approves the deposit (money goes directly to user)
 router.post('/:id/approve', protect, requireOTP('general'), DepositController.approveDeposit);
 

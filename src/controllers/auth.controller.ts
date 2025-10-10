@@ -127,8 +127,8 @@ export default class AuthController {
 
   public static async getCurrentUser(req: Request, res: Response): Promise<void> {
     try {
-      // The user is attached to the request by the auth middleware
-      if (!req.user) {
+      // Check for user or company attached by auth middleware
+      if (!req.user && !req.company) {
         res.status(401).json({
           success: false,
           error: 'Not authenticated',
@@ -136,15 +136,45 @@ export default class AuthController {
         return;
       }
 
-      // Convert to plain object and remove sensitive fields
-      const userResponse = req.user.toObject();
-      delete userResponse.password;
-      delete userResponse.resetPasswordToken;
-      delete userResponse.resetPasswordExpires;
+      let responseData;
+
+      if (req.company) {
+        // Handle company authentication
+        const companyResponse = req.company.toObject();
+        delete companyResponse.password;
+        
+        // Normalize company data to match frontend expectations
+        responseData = {
+          ...companyResponse,
+          _id: companyResponse._id.toString(),
+          wallet: companyResponse.wallet?.toString(),
+          firstName: companyResponse.name,
+          lastName: '',
+          phone: '',
+          role: 'company',
+          isVerified: true,
+          isBanned: false,
+          isEmailVerified: true,
+        };
+      } else {
+        // Handle user authentication
+        const userResponse = req.user!.toObject();
+        delete userResponse.password;
+        delete userResponse.resetPasswordToken;
+        delete userResponse.resetPasswordExpires;
+        responseData = userResponse;
+      }
+
+      // Add cache-busting headers
+      res.set({
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        'Pragma': 'no-cache',
+        'Expires': '0'
+      });
 
       res.status(200).json({
         success: true,
-        data: userResponse,
+        data: responseData,
       });
     } catch (error) {
       res.status(500).json({
@@ -448,12 +478,15 @@ export default class AuthController {
         const companyResponse = req.company.toObject();
         delete companyResponse.password;
 
+        const responseData = {
+          ...companyResponse,
+          userType: 'company',
+          role: 'company', // Ensure role field is present for frontend routing
+        };
+
         res.status(200).json({
           success: true,
-          data: {
-            ...companyResponse,
-            userType: 'company',
-          },
+          data: responseData,
         });
         return;
       }
@@ -465,12 +498,14 @@ export default class AuthController {
         delete userResponse.resetPasswordToken;
         delete userResponse.resetPasswordExpires;
 
+        const responseData = {
+          ...userResponse,
+          userType: 'user',
+        };
+
         res.status(200).json({
           success: true,
-          data: {
-            ...userResponse,
-            userType: 'user',
-          },
+          data: responseData,
         });
         return;
       }

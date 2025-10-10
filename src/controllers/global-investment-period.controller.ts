@@ -149,6 +149,36 @@ export class GlobalInvestmentPeriodController {
   }
 
   /**
+   * Get specific global investment period by ID
+   */
+  static async getGlobalPeriodById(req: Request, res: Response): Promise<void> {
+    try {
+      const { periodId } = req.params;
+      
+      const period = await GlobalInvestmentPeriodService.getGlobalPeriodById(periodId);
+
+      if (!period) {
+        res.status(404).json({
+          success: false,
+          message: 'Global investment period not found',
+        });
+        return;
+      }
+
+      res.status(200).json({
+        success: true,
+        message: 'Global investment period retrieved successfully',
+        data: period,
+      });
+    } catch (error) {
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+      });
+    }
+  }
+
+  /**
    * Update a global investment period (Admin only)
    */
   static async updateGlobalPeriod(req: Request, res: Response): Promise<void> {

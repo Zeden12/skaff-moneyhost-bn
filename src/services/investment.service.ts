@@ -639,4 +639,43 @@ export class InvestmentService {
       .populate('companyId', 'name')
       .sort({ capitalWithdrawalRequestDate: 1 });
   }
+
+  /**
+   * Update investment round statuses based on active global period
+   */
+  static async updateInvestmentRoundStatuses(): Promise<{ activated: number; closed: number }> {
+    const activeGlobalPeriod = await GlobalInvestmentPeriod.findOne({ isActive: true });
+    
+    let activated = 0;
+    let closed = 0;
+
+    if (activeGlobalPeriod) {
+      // Activate all upcoming rounds in the active global period
+      const activatedResult = await InvestmentRound.updateMany(
+        {
+          globalPeriodId: activeGlobalPeriod._id,
+          status: 'upcoming'
+        },
+        { status: 'active' }
+      );
+      activated = activatedResult.modifiedCount;
+    }
+
+    // Close rounds that belong to inactive global periods
+    const inactiveGlobalPeriods = await GlobalInvestmentPeriod.find({ isActive: false });
+    const inactiveGlobalPeriodIds = inactiveGlobalPeriods.map(period => period._id);
+
+    if (inactiveGlobalPeriodIds.length > 0) {
+      const closedResult = await InvestmentRound.updateMany(
+        {
+          globalPeriodId: { $in: inactiveGlobalPeriodIds },
+          status: 'active'
+        },
+        { status: 'closed' }
+      );
+      closed = closedResult.modifiedCount;
+    }
+
+    return { activated, closed };
+  }
 }

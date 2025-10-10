@@ -21,6 +21,9 @@ router.get('/active', GlobalInvestmentPeriodController.getActivePeriod);
 // GET /api/global-periods/stats - Get global investment statistics
 router.get('/stats', GlobalInvestmentPeriodController.getGlobalPeriodStats);
 
+// GET /api/global-periods/:periodId - Get specific global period
+router.get('/:periodId', GlobalInvestmentPeriodController.getGlobalPeriodById);
+
 // POST /api/global-periods
 router.post(
   '/',

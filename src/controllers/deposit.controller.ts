@@ -149,6 +149,29 @@ export default class DepositController {
     }
   }
 
+  /**
+   * Get pending deposits for the authenticated user
+   */
+  public static async getUserPendingDeposits(req: Request, res: Response) {
+    try {
+      const userId = req.userId;
+      const companyId = req.companyId;
+      
+      if (!userId && !companyId) {
+        return res.status(401).json({ success: false, message: 'User not authenticated' });
+      }
+      
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 10;
+      
+      const result = await DepositService.getUserPendingDeposits(userId, companyId, page, limit);
+      res.status(200).json({ success: true, data: result, message: 'Pending deposits retrieved successfully' });
+    } catch (error) {
+      console.error('Error getting user pending deposits:', error);
+      res.status(500).json({ success: false, message: 'Internal server error' });
+    }
+  }
+
     /**
    * Get pending deposits for the authenticated agent
    */
