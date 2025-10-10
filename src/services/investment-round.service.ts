@@ -278,7 +278,7 @@ export class InvestmentRoundService {
     }
 
     if (newPrice > 1000000) {
-      throw new ValidationError('Share price cannot exceed $1,000,000');
+      throw new ValidationError('Share price cannot exceed RWF 1,000,000');
     }
 
     const round = await InvestmentRound.findById(roundId);

@@ -293,15 +293,15 @@ export class OTPService {
     switch (purpose) {
       case 'withdrawal':
         return metadata.amount
-          ? `<p><strong>Withdrawal Amount:</strong> $${metadata.amount.toFixed(2)}</p>`
+          ? `<p><strong>Withdrawal Amount:</strong> RWF ${metadata.amount.toFixed(0)}</p>`
           : '';
       case 'transfer':
         return metadata.amount
-          ? `<p><strong>Transfer Amount:</strong> $${metadata.amount.toFixed(2)}</p>`
+          ? `<p><strong>Transfer Amount:</strong> RWF ${metadata.amount.toFixed(0)}</p>`
           : '';
       case 'investment':
         return metadata.amount
-          ? `<p><strong>Investment Amount:</strong> $${metadata.amount.toFixed(2)}</p>`
+          ? `<p><strong>Investment Amount:</strong> RWF ${metadata.amount.toFixed(0)}</p>`
           : '';
       default:
         return '';

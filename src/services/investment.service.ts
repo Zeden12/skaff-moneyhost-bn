@@ -180,7 +180,7 @@ export class InvestmentService {
     const userBalance = await WalletService.checkBalance('user', data.userId);
     if (userBalance < principal) {
       throw new ValidationError(
-        `Insufficient wallet balance. Available: $${userBalance}, Required: $${principal}`
+        `Insufficient wallet balance. Available: RWF ${userBalance}, Required: RWF ${principal}`
       );
     }
 
