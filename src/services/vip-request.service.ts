@@ -1,5 +1,6 @@
 import VIPRequest, { IVIPRequest } from '../models/vip-request.model';
 import TransactionService from './transaction.service';
+import { WalletService } from './wallet.service';
 import { NotFoundError } from '../errors/notfound.error';
 import { ValidationError } from '../errors/validation.error';
 import User from '../models/user.model';
@@ -31,6 +32,12 @@ export default class VIPRequestService {
 
     if (userId === toUser._id.toString()) {
       throw new ValidationError('Cannot create VIP request to yourself');
+    }
+
+    // Check if user has sufficient balance for VIP request
+    const userBalance = await WalletService.checkBalance('user', new mongoose.Types.ObjectId(userId));
+    if (userBalance < amount) {
+      throw new ValidationError('Insufficient balance for VIP request');
     }
 
     // Create VIP request
