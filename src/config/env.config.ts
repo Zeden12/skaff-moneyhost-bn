@@ -43,7 +43,7 @@ const config = {
   // Default password for companies
   companyPassword: getRequiredEnvVar('COMPANY_PASS'),
   // Maximum transfer amount before VIP approval is required
-  maxTransfer: parseInt(getOptionalEnvVar('MAX_TRANSFER', '200000'), 10),
+  maxTransfer: parseInt(getOptionalEnvVar('MAX_TRANSFER', '1000000'), 10),
 };
 
 export default config;
