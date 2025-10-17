@@ -278,4 +278,86 @@ export default class AgentService {
   public static async findAgentByUserId(userId: string | mongoose.Types.ObjectId): Promise<IAgent | null> {
     return Agent.findOne({ user: userId });
   }
+
+  /**
+   * Get current agent details for logged-in agent
+   */
+  public static async getCurrentAgent(userId: string | mongoose.Types.ObjectId): Promise<IAgent | null> {
+    const agent = await Agent.findOne({ user: userId }).populate('user', 'firstName lastName email phone balance');
+    return agent;
+  }
+
+  public static async updateAgentByAdmin(agentId: string, updateData: {
+    branchName?: string;
+    location?: string;
+    phone?: string;
+    email?: string;
+  }) {
+    try {
+      // Find agent by its document ID
+      let agent = await Agent.findById(agentId);
+
+      // Find agent by user ID
+      if (!agent) {
+        agent = await Agent.findOne({ user: agentId });
+      }
+
+      if (!agent) {
+        throw new Error('Agent not found');
+      }
+
+      // Check if email is being updated and if it already exists
+      if (updateData.email && updateData.email !== agent.email) {
+        const existingAgent = await Agent.findOne({ email: updateData.email });
+        if (existingAgent) {
+          throw new Error('Agent with this email already exists');
+        }
+      }
+
+      // Update agent fields
+      Object.assign(agent, updateData);
+      await agent.save();
+
+      return agent;
+    } catch (error) {
+      console.error('Error updating agent:', error);
+      throw error;
+    }
+  }
+
+  public static async deleteAgentByAdmin(agentId: string) {
+    try {
+      // First try to find agent by its document ID
+      let agent = await Agent.findById(agentId);
+
+      // If not found by document ID, try to find by user ID
+      if (!agent) {
+        agent = await Agent.findOne({ user: agentId });
+      }
+
+      if (!agent) {
+        throw new Error('Agent not found');
+      }
+
+      // Check if agent has served users (has transactions)
+      if (agent.usersServed > 0) {
+        throw new Error('Cannot delete agent who has served users. Please deactivate instead.');
+      }
+
+      // If agent has a linked user account, we should not delete it
+      // as it might have transaction history. Just remove the agent record.
+      if (agent.user) {
+        // Optionally, we could mark the user as inactive or remove agent role
+        // For now, we'll just delete the agent record
+      }
+
+      // Delete the agent
+      await Agent.findByIdAndDelete(agentId);
+
+      return { success: true, message: 'Agent deleted successfully' };
+    } catch (error) {
+      console.error('Error deleting agent:', error);
+      throw error;
+    }
+  }
 }

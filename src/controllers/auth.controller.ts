@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import AuthService from '../services/auth.service';
+import { WalletService } from '../services/wallet.service';
 import {
   ForgotPasswordInput,
   UpdatePasswordInput,
@@ -9,6 +10,7 @@ import {
 import LogUtils from '../utils/log.utils';
 import { IUser } from '../models/user.model';
 import { ICompany } from '../models/company.model';
+import mongoose from 'mongoose';
 
 // Extend Express Request interface
 declare global {
@@ -478,8 +480,12 @@ export default class AuthController {
         const companyResponse = req.company.toObject();
         delete companyResponse.password;
 
+        // Get wallet balance for company
+        const companyBalance = await WalletService.checkBalance('company', req.company._id as mongoose.Types.ObjectId);
+
         const responseData = {
           ...companyResponse,
+          balance: companyBalance,
           userType: 'company',
           role: 'company', // Ensure role field is present for frontend routing
         };
@@ -498,8 +504,12 @@ export default class AuthController {
         delete userResponse.resetPasswordToken;
         delete userResponse.resetPasswordExpires;
 
+        // Get wallet balance for user
+        const userBalance = await WalletService.checkBalance('user', req.user._id as mongoose.Types.ObjectId);
+
         const responseData = {
           ...userResponse,
+          balance: userBalance,
           userType: 'user',
         };
 

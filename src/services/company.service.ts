@@ -526,4 +526,63 @@ export default class CompanyService {
       investors: investments
     };
   }
+
+  public static async updateCompanyByAdmin(companyId: string, updateData: {
+    name?: string;
+    type?: string;
+    location?: string;
+    email?: string;
+  }) {
+    try {
+      const company = await Company.findById(companyId);
+      if (!company) {
+        throw new Error('Company not found');
+      }
+
+      // Check if email is being updated and if it already exists
+      if (updateData.email && updateData.email !== company.email) {
+        const existingCompany = await Company.findOne({ email: updateData.email });
+        if (existingCompany) {
+          throw new Error('Company with this email already exists');
+        }
+      }
+
+      // Update company fields
+      Object.assign(company, updateData);
+      await company.save();
+
+      return company;
+    } catch (error) {
+      console.error('Error updating company:', error);
+      throw error;
+    }
+  }
+
+  public static async deleteCompanyByAdmin(companyId: string) {
+    try {
+      const company = await Company.findById(companyId);
+      if (!company) {
+        throw new Error('Company not found');
+      }
+
+      // Check if company has any active investments or shares
+      const hasShares = company.shares && company.shares.length > 0;
+      if (hasShares) {
+        throw new Error('Cannot delete company with existing shares. Please remove all shares first.');
+      }
+
+      // Delete associated wallet
+      if (company.wallet) {
+        await Wallet.findByIdAndDelete(company.wallet);
+      }
+
+      // Delete the company
+      await Company.findByIdAndDelete(companyId);
+
+      return { success: true, message: 'Company deleted successfully' };
+    } catch (error) {
+      console.error('Error deleting company:', error);
+      throw error;
+    }
+  }
 }

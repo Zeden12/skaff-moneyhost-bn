@@ -197,4 +197,190 @@ export default class AgentController {
         });
       }
     }
+
+  /**
+   * GET /api/agent/me - Get current agent's details
+   */
+  public static async getCurrentAgent(req: Request, res: Response): Promise<void> {
+    try {
+      if (!req.user || !req.user.id) {
+        res.status(401).json({
+          success: false,
+          message: 'User not authenticated',
+        });
+        return;
+      }
+
+      const agent = await AgentService.getCurrentAgent(req.user.id);
+      if (!agent) {
+        res.status(404).json({
+          success: false,
+          message: 'Agent not found',
+        });
+        return;
+      }
+
+      // Flatten the user data with agent data
+      const agentData = {
+        _id: agent._id,
+        branchName: agent.branchName,
+        location: agent.location,
+        phone: agent.phone,
+        email: agent.email,
+        status: agent.status,
+        isBanned: agent.isBanned,
+        createdAt: agent.createdAt,
+        updatedAt: agent.updatedAt,
+        // User data
+        firstName: (agent as any).user?.firstName,
+        lastName: (agent as any).user?.lastName,
+        userEmail: (agent as any).user?.email,
+        userPhone: (agent as any).user?.phone,
+        balance: (agent as any).user?.balance,
+      };
+
+      res.status(200).json({
+        success: true,
+        data: agentData,
+      });
+    } catch (error) {
+      console.error('Error in getCurrentAgent:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to fetch current agent details',
+        error: (error as Error).message,
+      });
+    }
+  }
+
+  public static async updateAgentByAdmin(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const { branchName, location, phone, email } = req.body;
+
+      const agent = await AgentService.updateAgentByAdmin(id, {
+        branchName,
+        location,
+        phone,
+        email,
+      });
+
+      // Log agent update action
+      if (req.user) {
+        try {
+          await LogUtils.logAction(
+            'Agent Updated',
+            req.user.email,
+            'ADMIN',
+            agent.email,
+            'AGENT',
+            agent.branchName,
+            `Admin ${req.user.email} updated agent ${agent.email}`,
+            {
+              agentId: agent._id,
+              branchName: agent.branchName,
+              location: agent.location,
+              phone: agent.phone,
+              updatedAt: new Date(),
+              updatedBy: req.user.email,
+              ipAddress: req.ip,
+              userAgent: req.get('User-Agent'),
+            }
+          );
+        } catch (logError) {
+          console.error('Failed to log agent update:', logError);
+        }
+      }
+
+      res.status(200).json({
+        success: true,
+        message: 'Agent updated successfully',
+        data: agent,
+      });
+    } catch (error) {
+      console.error('Error updating agent:', error);
+
+      // Handle specific error cases
+      if (error instanceof Error && error.message === 'Agent not found') {
+        res.status(404).json({
+          success: false,
+          message: 'Agent not found',
+        });
+        return;
+      }
+
+      if (error instanceof Error && error.message === 'Agent with this email already exists') {
+        res.status(409).json({
+          success: false,
+          message: 'Agent with this email already exists',
+        });
+        return;
+      }
+
+      res.status(500).json({
+        success: false,
+        message: 'Failed to update agent',
+        error: (error as Error).message,
+      });
+    }
+  }
+
+  public static async deleteAgentByAdmin(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+
+      const result = await AgentService.deleteAgentByAdmin(id);
+
+      // Log agent deletion action
+      if (req.user) {
+        try {
+          await LogUtils.logAction(
+            'Agent Deleted',
+            req.user.email,
+            'ADMIN',
+            'N/A',
+            'AGENT',
+            'N/A',
+            `Admin ${req.user.email} deleted agent`,
+            {
+              agentId: id,
+              deletedAt: new Date(),
+              deletedBy: req.user.email,
+              ipAddress: req.ip,
+              userAgent: req.get('User-Agent'),
+            }
+          );
+        } catch (logError) {
+          console.error('Failed to log agent deletion:', logError);
+        }
+      }
+
+      res.status(200).json(result);
+    } catch (error) {
+      console.error('Error deleting agent:', error);
+
+      // Handle specific error cases
+      if (error instanceof Error && error.message === 'Agent not found') {
+        res.status(404).json({
+          success: false,
+          message: 'Agent not found',
+        });
+        return;
+      }
+
+      if (error instanceof Error && error.message.includes('Cannot delete agent who has served users')) {
+        res.status(400).json({
+          success: false,
+          message: error.message,
+        });
+        return;
+      }
+
+      res.status(500).json({
+        success: false,
+        message: 'Failed to delete agent',
+        error: (error as Error).message,
+      });
+    }
+  }
 }

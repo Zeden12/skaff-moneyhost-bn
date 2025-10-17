@@ -12,6 +12,12 @@ router.get('/shares', protect, isAdmin, CompanyController.getAllAvailableShares)
 // POST /api/company - Create company by admin
 router.post('/', protect, isAdmin, validateCreateCompany, CompanyController.createCompanyByAdmin);
 
+// PUT /api/company/:id - Update company by admin
+router.put('/:id', protect, isAdmin, CompanyController.updateCompanyByAdmin);
+
+// DELETE /api/company/:id - Delete company by admin
+router.delete('/:id', protect, isAdmin, CompanyController.deleteCompanyByAdmin);
+
 // Company Dashboard Routes
 // GET /api/company/dashboard - Get company dashboard data
 router.get('/dashboard', protectCompany, CompanyController.getCompanyDashboard);

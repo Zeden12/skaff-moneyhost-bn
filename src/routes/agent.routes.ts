@@ -16,5 +16,11 @@ router.get('/invite-details', AgentController.getAgentInviteDetails);
 router.get('/dashboard', protect, isAgent, AgentController.getAgentDashboard);
 // GET /api/agents/transaction-stats/:agentId - Get transaction statistics for a specific agent
 router.get('/transaction-stats/:agentId', protect, AgentController.getAgentTransactionStats);
+// GET /api/agents/me - Get current agent's details
+router.get('/me', protect, isAgent, AgentController.getCurrentAgent);
+// PUT /api/agents/:id - Admin updates an agent
+router.put('/:id', protect, isAdmin, AgentController.updateAgentByAdmin);
+// DELETE /api/agents/:id - Admin deletes an agent
+router.delete('/:id', protect, isAdmin, AgentController.deleteAgentByAdmin);
 
 export default router;

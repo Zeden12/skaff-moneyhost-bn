@@ -312,4 +312,120 @@ export default class CompanyController {
       });
     }
   }
+
+  public static async updateCompanyByAdmin(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const { name, type, location, email } = req.body;
+
+      const company = await CompanyService.updateCompanyByAdmin(id, {
+        name,
+        type,
+        location,
+        email,
+      });
+
+      // Log the company update
+      await LogService.createLog({
+        actionType: 'company_updated',
+        message: `Company ${company.name} updated by admin`,
+        performedBy: {
+          email: req.user?.email || 'system',
+          role: 'ADMIN',
+        },
+        target: {
+          email: company.email,
+          role: 'COMPANY',
+          name: company.name,
+        },
+        details: {
+          companyId: company._id,
+          companyName: company.name,
+          companyEmail: company.email,
+        },
+      });
+
+      res.status(200).json({
+        success: true,
+        message: 'Company updated successfully',
+        data: { company },
+      });
+    } catch (error: any) {
+      console.error('Error updating company:', error);
+
+      // Handle specific error cases
+      if (error.message === 'Company not found') {
+        res.status(404).json({
+          success: false,
+          error: 'Company not found',
+        });
+        return;
+      }
+
+      if (error.message === 'Company with this email already exists') {
+        res.status(409).json({
+          success: false,
+          error: 'Company with this email already exists',
+        });
+        return;
+      }
+
+      res.status(500).json({
+        success: false,
+        error: 'Failed to update company',
+      });
+    }
+  }
+
+  public static async deleteCompanyByAdmin(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+
+      const result = await CompanyService.deleteCompanyByAdmin(id);
+
+      // Log the company deletion
+      await LogService.createLog({
+        actionType: 'company_deleted',
+        message: `Company deleted by admin`,
+        performedBy: {
+          email: req.user?.email || 'system',
+          role: 'ADMIN',
+        },
+        target: {
+          email: null,
+          role: 'COMPANY',
+          name: null,
+        },
+        details: {
+          companyId: id,
+        },
+      });
+
+      res.status(200).json(result);
+    } catch (error: any) {
+      console.error('Error deleting company:', error);
+
+      // Handle specific error cases
+      if (error.message === 'Company not found') {
+        res.status(404).json({
+          success: false,
+          error: 'Company not found',
+        });
+        return;
+      }
+
+      if (error.message.includes('Cannot delete company with existing shares')) {
+        res.status(400).json({
+          success: false,
+          error: error.message,
+        });
+        return;
+      }
+
+      res.status(500).json({
+        success: false,
+        error: 'Failed to delete company',
+      });
+    }
+  }
 }
