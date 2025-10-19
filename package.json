@@ -27,6 +27,7 @@
     "url": "https://github.com/devnex-hi-tech/skaffmh_bn/issues"
   },
   "dependencies": {
+    "@novu/api": "^1.7.1",
     "@types/bcryptjs": "^2.4.6",
     "@types/cookie-parser": "^1.4.9",
     "@types/cors": "^2.8.19",

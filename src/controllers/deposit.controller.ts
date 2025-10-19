@@ -6,6 +6,7 @@ import { NotFoundError } from '../errors/notfound.error';
 import LogUtils from '../utils/log.utils';
 import User from '../models/user.model';
 import Company from '../models/company.model';
+import NotificationService from '../services/notification.service';
 
 export default class DepositController {
   public static async createDeposit(req: Request, res: Response) {
@@ -128,6 +129,36 @@ export default class DepositController {
       //     console.error('Failed to log deposit approval:', logError);
       //   }
       // }
+
+      // Send notification to user/company
+      try {
+        let subscriberId: string;
+        let subscriberName: string;
+        let subscriberEmail: string | undefined;
+
+        if ((deposit as any).userId) {
+          const user = await User.findById((deposit as any).userId).select('firstName lastName email');
+          subscriberId = (deposit as any).userId.toString();
+          subscriberName = user ? `${user.firstName} ${user.lastName}` : 'User';
+          subscriberEmail = user?.email;
+        } else if ((deposit as any).companyId) {
+          const company = await Company.findById((deposit as any).companyId).select('name email');
+          subscriberId = (deposit as any).companyId.toString();
+          subscriberName = company?.name || 'Company';
+          subscriberEmail = company?.email;
+        } else {
+          throw new Error('No user or company ID found in deposit');
+        }
+
+        await NotificationService.notifyDepositApproved(subscriberId, {
+          amount: (deposit as any).amount,
+          userName: subscriberName,
+          depositId: depositId,
+        });
+      } catch (notificationError) {
+        console.error('Failed to send deposit approval notification:', notificationError);
+        // Don't fail the request if notification fails
+      }
 
       return res
         .status(200)

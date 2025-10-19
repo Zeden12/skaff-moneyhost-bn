@@ -6,6 +6,7 @@ import { NotFoundError } from '../errors/notfound.error';
 import LogUtils from '../utils/log.utils';
 import User from '../models/user.model';
 import Company from '../models/company.model';
+import NotificationService from '../services/notification.service';
 
 export default class WithdrawalController {
   public static async createWithdrawal(req: Request, res: Response) {
@@ -26,6 +27,11 @@ export default class WithdrawalController {
         amount 
       });
 
+      // Define withdrawer name for both logging and notifications
+      const withdrawerName = req.user 
+        ? `${req.user.firstName} ${req.user.lastName}` 
+        : req.company?.name || 'Unknown';
+
       // Log withdrawal creation
       if (req.user || req.company) {
         try {
@@ -34,9 +40,6 @@ export default class WithdrawalController {
           const agentEmail = agent?.email || 'unknown';
 
           const withdrawerEmail = req.user?.email || req.company?.email || 'unknown';
-          const withdrawerName = req.user 
-            ? `${req.user.firstName} ${req.user.lastName}` 
-            : req.company?.name || 'Unknown';
 
           await LogUtils.logWithdrawalCreation(
             withdrawerEmail,
@@ -55,6 +58,21 @@ export default class WithdrawalController {
         } catch (logError) {
           console.error('Failed to log withdrawal creation:', logError);
         }
+      }
+
+      // Send notification to agent
+      try {
+        await NotificationService.notifyWithdrawalRequest(
+          agentUserId,
+          {
+            amount,
+            userName: withdrawerName,
+            withdrawalId: (withdrawal as any)._id.toString(),
+          }
+        );
+      } catch (notificationError) {
+        console.error('Failed to send withdrawal notification:', notificationError);
+        // Don't fail the request if notification fails
       }
 
       return res.status(201).json({
@@ -123,6 +141,24 @@ export default class WithdrawalController {
         }
       }
 
+      // Send notification to user
+      try {
+        const user = await User.findById((withdrawal as any).userId).select('firstName lastName');
+        const userName = user ? `${user.firstName} ${user.lastName}` : 'User';
+
+        await NotificationService.notifyWithdrawalApproved(
+          (withdrawal as any).userId.toString(),
+          {
+            amount: (withdrawal as any).amount,
+            userName,
+            withdrawalId: withdrawalId,
+          }
+        );
+      } catch (notificationError) {
+        console.error('Failed to send withdrawal approval notification:', notificationError);
+        // Don't fail the request if notification fails
+      }
+
       return res
         .status(200)
         .json({ success: true, data: withdrawal, message: 'Withdrawal approved by agent' });
@@ -186,6 +222,24 @@ export default class WithdrawalController {
         } catch (logError) {
           console.error('Failed to log withdrawal approval by admin:', logError);
         }
+      }
+
+      // Send notification to user
+      try {
+        const user = await User.findById((withdrawal as any).userId).select('firstName lastName');
+        const userName = user ? `${user.firstName} ${user.lastName}` : 'User';
+
+        await NotificationService.notifyWithdrawalApproved(
+          (withdrawal as any).userId.toString(),
+          {
+            amount: (withdrawal as any).amount,
+            userName,
+            withdrawalId: withdrawalId,
+          }
+        );
+      } catch (notificationError) {
+        console.error('Failed to send withdrawal approval notification:', notificationError);
+        // Don't fail the request if notification fails
       }
 
       return res
