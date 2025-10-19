@@ -27,6 +27,23 @@ export default class DepositController {
         amount 
       });
 
+      // Send notification to agent about deposit request
+      try {
+        const depositorName = req.user 
+          ? `${req.user.firstName} ${req.user.lastName}` 
+          : req.company?.name || 'Unknown User';
+
+        await NotificationService.notifyDepositRequest(agentUserId, {
+          amount,
+          userName: depositorName,
+          depositId: (deposit as any)._id.toString(),
+        });
+
+      } catch (notificationError) {
+        console.error('❌ DepositController: Failed to send deposit request notification:', notificationError);
+        // Don't fail the deposit creation if notification fails
+      }
+
       // Log deposit creation
       if (req.user || req.company) {
         try {
@@ -132,6 +149,7 @@ export default class DepositController {
 
       // Send notification to user/company
       try {
+        console.log('🔔 DepositController: Preparing to send deposit approval notification');
         let subscriberId: string;
         let subscriberName: string;
         let subscriberEmail: string | undefined;
@@ -141,22 +159,33 @@ export default class DepositController {
           subscriberId = (deposit as any).userId.toString();
           subscriberName = user ? `${user.firstName} ${user.lastName}` : 'User';
           subscriberEmail = user?.email;
+          console.log('👤 DepositController: Notifying user:', { subscriberId, subscriberName, subscriberEmail });
         } else if ((deposit as any).companyId) {
           const company = await Company.findById((deposit as any).companyId).select('name email');
           subscriberId = (deposit as any).companyId.toString();
           subscriberName = company?.name || 'Company';
           subscriberEmail = company?.email;
+          console.log('🏢 DepositController: Notifying company:', { subscriberId, subscriberName, subscriberEmail });
         } else {
           throw new Error('No user or company ID found in deposit');
         }
+
+        console.log('📤 DepositController: Calling NotificationService.notifyDepositApproved with:', {
+          subscriberId,
+          amount: (deposit as any).amount.toString(),
+          userName: subscriberName,
+          depositId: depositId,
+        });
 
         await NotificationService.notifyDepositApproved(subscriberId, {
           amount: (deposit as any).amount,
           userName: subscriberName,
           depositId: depositId,
         });
+
+        console.log('✅ DepositController: Deposit approval notification sent successfully');
       } catch (notificationError) {
-        console.error('Failed to send deposit approval notification:', notificationError);
+        console.error('❌ DepositController: Failed to send deposit approval notification:', notificationError);
         // Don't fail the request if notification fails
       }
 

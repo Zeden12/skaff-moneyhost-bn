@@ -8,6 +8,17 @@ import User from '../models/user.model';
 import Company from '../models/company.model';
 import NotificationService from '../services/notification.service';
 
+// Helper function to get all admin user IDs
+async function getAdminIds(): Promise<string[]> {
+  try {
+    const admins = await User.find({ role: 'admin' }).select('_id');
+    return admins.map(admin => admin._id.toString());
+  } catch (error) {
+    console.error('Error fetching admin IDs:', error);
+    return []; // Return empty array if error, so notifications don't fail completely
+  }
+}
+
 export default class WithdrawalController {
   public static async createWithdrawal(req: Request, res: Response) {
     try {
@@ -60,18 +71,48 @@ export default class WithdrawalController {
         }
       }
 
-      // Send notification to agent
+      // Send notifications to both admin and agent
       try {
-        await NotificationService.notifyWithdrawalRequest(
+        console.log('🔔 WithdrawalController: Preparing to send withdrawal request notifications');
+        
+        // Get agent details for notifications
+        const agent = await User.findById(agentUserId).select('firstName lastName email');
+        const agentName = agent ? `${agent.firstName} ${agent.lastName}` : 'Unknown Agent';
+
+        const notificationData = {
+          amount,
+          userName: withdrawerName,
+          withdrawalId: (withdrawal as any)._id.toString(),
+        };
+
+        console.log('📤 WithdrawalController: Sending notifications with data:', {
+          ...notificationData,
+          amount: amount.toString(),
+          agentName,
+        });
+
+        // 1. Notify Admin for approval
+        // TODO: Get actual admin IDs from your admin management system
+        // For now, using a placeholder - you'll need to implement getAdminIds()
+        const adminIds = await getAdminIds(); // You need to implement this function
+        
+        for (const adminId of adminIds) {
+          await NotificationService.notifyWithdrawalRequestToAdmin(adminId, {
+            ...notificationData,
+            agentName,
+          });
+          console.log(`✅ WithdrawalController: Admin notification sent to ${adminId}`);
+        }
+
+        // 2. Notify Agent (for information - waiting admin approval)
+        await NotificationService.notifyWithdrawalRequestToAgent(
           agentUserId,
-          {
-            amount,
-            userName: withdrawerName,
-            withdrawalId: (withdrawal as any)._id.toString(),
-          }
+          notificationData
         );
+        console.log('✅ WithdrawalController: Agent notification sent successfully');
+
       } catch (notificationError) {
-        console.error('Failed to send withdrawal notification:', notificationError);
+        console.error('❌ WithdrawalController: Failed to send withdrawal notifications:', notificationError);
         // Don't fail the request if notification fails
       }
 
@@ -143,8 +184,21 @@ export default class WithdrawalController {
 
       // Send notification to user
       try {
+        console.log('🔔 WithdrawalController: Preparing to send withdrawal approval notification (agent)');
         const user = await User.findById((withdrawal as any).userId).select('firstName lastName');
         const userName = user ? `${user.firstName} ${user.lastName}` : 'User';
+
+        console.log('👤 WithdrawalController: Notifying user:', {
+          userId: (withdrawal as any).userId.toString(),
+          userName
+        });
+
+        console.log('📤 WithdrawalController: Calling NotificationService.notifyWithdrawalApproved with:', {
+          userId: (withdrawal as any).userId.toString(),
+          amount: (withdrawal as any).amount.toString(),
+          userName,
+          withdrawalId: withdrawalId,
+        });
 
         await NotificationService.notifyWithdrawalApproved(
           (withdrawal as any).userId.toString(),
@@ -154,8 +208,10 @@ export default class WithdrawalController {
             withdrawalId: withdrawalId,
           }
         );
+
+        console.log('✅ WithdrawalController: Withdrawal approval notification sent successfully (agent)');
       } catch (notificationError) {
-        console.error('Failed to send withdrawal approval notification:', notificationError);
+        console.error('❌ WithdrawalController: Failed to send withdrawal approval notification (agent):', notificationError);
         // Don't fail the request if notification fails
       }
 
@@ -224,21 +280,44 @@ export default class WithdrawalController {
         }
       }
 
-      // Send notification to user
+      // Send notification to agent (withdrawal is ready for agent processing)
       try {
+        console.log('🔔 WithdrawalController: Preparing to send withdrawal admin approval notification to agent');
+        
+        // Get user and agent details
         const user = await User.findById((withdrawal as any).userId).select('firstName lastName');
         const userName = user ? `${user.firstName} ${user.lastName}` : 'User';
+        
+        const adminName = req.user ? `${req.user.firstName} ${req.user.lastName}` : 'Admin';
+        const agentId = (withdrawal as any).agentUserId.toString();
 
-        await NotificationService.notifyWithdrawalApproved(
-          (withdrawal as any).userId.toString(),
+        console.log('�‍💻 WithdrawalController: Notifying agent that admin approved:', {
+          agentId,
+          userName,
+          adminName
+        });
+
+        console.log('📤 WithdrawalController: Calling NotificationService.notifyWithdrawalAdminApprovedToAgent with:', {
+          agentId,
+          amount: (withdrawal as any).amount.toString(),
+          userName,
+          withdrawalId: withdrawalId,
+          adminName,
+        });
+
+        await NotificationService.notifyWithdrawalAdminApprovedToAgent(
+          agentId,
           {
             amount: (withdrawal as any).amount,
             userName,
             withdrawalId: withdrawalId,
+            adminName,
           }
         );
+
+        console.log('✅ WithdrawalController: Withdrawal admin approval notification sent to agent successfully');
       } catch (notificationError) {
-        console.error('Failed to send withdrawal approval notification:', notificationError);
+        console.error('❌ WithdrawalController: Failed to send withdrawal admin approval notification to agent:', notificationError);
         // Don't fail the request if notification fails
       }
 

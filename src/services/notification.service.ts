@@ -5,8 +5,9 @@ class NotificationService {
 
   constructor() {
     const apiKey = process.env.NOVU_API_KEY;
+
     if (!apiKey) {
-      console.warn('NOVU_API_KEY not found in environment variables. Notifications will not work.');
+      console.warn('⚠️ NOVU_API_KEY not found in environment variables. Notifications will not work.');
       // Create a dummy instance to prevent crashes
       this.novu = {} as any;
       return;
@@ -28,17 +29,22 @@ class NotificationService {
     phone?: string;
   }) {
     try {
-      if (!this.novu.trigger) return; // Skip if API key not configured
+      if (!this.novu.subscribers) {
+        return;
+      }
 
-      await this.novu.subscribers.create({
+      const result = await this.novu.subscribers.create({
         subscriberId: subscriberData.subscriberId,
         email: subscriberData.email,
         firstName: subscriberData.firstName,
         lastName: subscriberData.lastName,
         phone: subscriberData.phone,
       });
+
+      return result;
     } catch (error) {
-      console.error('Error creating subscriber:', error);
+      console.error('❌ NotificationService: Error creating subscriber:', subscriberData.subscriberId, error);
+      throw error;
     }
   }
 
@@ -56,7 +62,9 @@ class NotificationService {
     payload?: Record<string, any>;
   }) {
     try {
-      if (!this.novu.trigger) return; // Skip if API key not configured
+      if (!this.novu.trigger) {
+        return;
+      }
 
       // Ensure subscriber exists
       await this.createSubscriber(data.to);
@@ -68,31 +76,83 @@ class NotificationService {
         payload: data.payload || {},
       });
 
-      console.log(`Notification triggered: ${workflowId} for subscriber ${data.to.subscriberId}`);
       return result;
     } catch (error) {
-      console.error('Error triggering notification:', error);
+      console.error('❌ NotificationService: Error triggering notification:', {
+        workflowId,
+        subscriberId: data.to.subscriberId,
+        error: error instanceof Error ? error.message : error,
+      });
       throw error;
     }
   }
 
   /**
-   * Send withdrawal request notification to agents
+   * Send withdrawal request notification to admin for approval
    */
-  async notifyWithdrawalRequest(agentId: string, withdrawalData: {
+  async notifyWithdrawalRequestToAdmin(adminId: string, withdrawalData: {
+    amount: number;
+    userName: string;
+    withdrawalId: string;
+    agentName?: string;
+  }) {
+    return this.triggerNotification('withdrawal-admin-approval', {
+      to: { subscriberId: adminId },
+      payload: {
+        amount: withdrawalData.amount.toString(),
+        userName: withdrawalData.userName,
+        withdrawalId: withdrawalData.withdrawalId,
+        agentName: withdrawalData.agentName || 'Unknown Agent',
+        type: 'withdrawal_admin_approval',
+      },
+    });
+  }
+
+  /**
+   * Send withdrawal request notification to agent (for info only - waiting admin approval)
+   */
+  async notifyWithdrawalRequestToAgent(agentId: string, withdrawalData: {
     amount: number;
     userName: string;
     withdrawalId: string;
   }) {
-    return this.triggerNotification('withdrawal-request', {
+    return this.triggerNotification('withdrawal-agent-info', {
       to: { subscriberId: agentId },
       payload: {
-        amount: withdrawalData.amount,
+        amount: withdrawalData.amount.toString(),
         userName: withdrawalData.userName,
         withdrawalId: withdrawalData.withdrawalId,
-        type: 'withdrawal_request',
+        type: 'withdrawal_agent_info',
+        status: 'waiting_admin_approval',
       },
     });
+  }
+
+  /**
+   * Send deposit request notification to agent
+   */
+  async notifyDepositRequest(agentId: string, depositData: {
+    amount: number;
+    userName: string;
+    depositId: string;
+  }) {
+
+    try {
+      const result = await this.triggerNotification('deposit-request', {
+        to: { subscriberId: agentId },
+        payload: {
+          amount: depositData.amount.toString(),
+          userName: depositData.userName,
+          depositId: depositData.depositId,
+          type: 'deposit_request',
+        },
+      });
+
+      return result;
+    } catch (error) {
+      console.error('❌ NotificationService: Error in notifyDepositRequest:', error);
+      throw error;
+    }
   }
 
   /**
@@ -106,10 +166,32 @@ class NotificationService {
     return this.triggerNotification('deposit-approval', {
       to: { subscriberId: userId },
       payload: {
-        amount: depositData.amount,
+        amount: depositData.amount.toString(),
         userName: depositData.userName,
         depositId: depositData.depositId,
         type: 'deposit_approved',
+      },
+    });
+  }
+
+  /**
+   * Send withdrawal admin approval notification to agent (ready for agent processing)
+   */
+  async notifyWithdrawalAdminApprovedToAgent(agentId: string, withdrawalData: {
+    amount: number;
+    userName: string;
+    withdrawalId: string;
+    adminName?: string;
+  }) {
+    return this.triggerNotification('withdrawal-agent-approval', {
+      to: { subscriberId: agentId },
+      payload: {
+        amount: withdrawalData.amount.toString(),
+        userName: withdrawalData.userName,
+        withdrawalId: withdrawalData.withdrawalId,
+        adminName: withdrawalData.adminName || 'Admin',
+        type: 'withdrawal_agent_approval',
+        status: 'ready_for_agent_processing',
       },
     });
   }
@@ -125,10 +207,10 @@ class NotificationService {
     return this.triggerNotification('withdrawal-approval', {
       to: { subscriberId: userId },
       payload: {
-        amount: withdrawalData.amount,
+        amount: withdrawalData.amount.toString(),
         userName: withdrawalData.userName,
         withdrawalId: withdrawalData.withdrawalId,
-        type: 'withdrawal_approved',
+        type: 'withdrawal_approval',
       },
     });
   }
@@ -136,7 +218,7 @@ class NotificationService {
   /**
    * Send appeal notification to agents
    */
-  async notifyAppealSubmitted(agentId: string, appealData: {
+  async notifyAppealToAgent(agentId: string, appealData: {
     userName: string;
     appealId: string;
     issue: string;
@@ -156,10 +238,15 @@ class NotificationService {
    * Send system notification to all users
    */
   async notifySystemAnnouncement(message: string, target: 'all' | 'admin' | 'agent' | 'user' = 'all') {
-    // For system announcements, we would need to get all subscribers
-    // This is a simplified version - in production you'd want to broadcast to all relevant users
-    console.log(`System announcement: ${message} (target: ${target})`);
-    // Implementation would depend on how you want to handle broadcasts
+    return this.triggerNotification('system-announcement', {
+      to: { subscriberId: 'system' },
+      payload: {
+        message,
+        target,
+        timestamp: new Date().toISOString(),
+        type: 'system',
+      },
+    });
   }
 }
 
