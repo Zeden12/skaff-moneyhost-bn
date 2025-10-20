@@ -10,7 +10,7 @@ const router = express.Router();
 router.get('/wallet', protect, isUser, UserSearchController.getWalletBalance);
 
 // Admin routes
-router.delete('/:id', protect, isAdmin, UserController.deleteUserByAdmin);
+router.delete('/:id', protect, isAdmin, requireOTP('delete-user'), UserController.deleteUserByAdmin);
 router.get('/users', protect, isAdmin, UserController.getAllUsers);
 router.get('/agents', protect, isAdmin, UserController.getAllAgents);
 router.get('/agents/stats', protect, isAdmin, UserController.getAgentStats);

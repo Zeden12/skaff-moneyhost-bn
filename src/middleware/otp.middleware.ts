@@ -18,6 +18,9 @@ export const requireOTP = (
     | 'company-savings'
     | 'company-payouts'
     | 'vip-transfer'
+    | 'delete-user'
+    | 'delete-company'
+    | 'delete-agent'
 ) => {
   return async (req: OTPRequest, res: Response, next: NextFunction) => {
     try {

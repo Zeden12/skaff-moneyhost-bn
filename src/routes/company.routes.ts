@@ -1,6 +1,7 @@
 import express from 'express';
 import CompanyController from '../controllers/company.controller';
 import { protect, isAdmin, protectCompany } from '../middleware/auth.middleware';
+import { requireOTP } from '../middleware/otp.middleware';
 import { validateCreateCompany } from '../validations/company.validation';
 
 const router = express.Router();
@@ -16,7 +17,7 @@ router.post('/', protect, isAdmin, validateCreateCompany, CompanyController.crea
 router.put('/:id', protect, isAdmin, CompanyController.updateCompanyByAdmin);
 
 // DELETE /api/company/:id - Delete company by admin
-router.delete('/:id', protect, isAdmin, CompanyController.deleteCompanyByAdmin);
+router.delete('/:id', protect, isAdmin, requireOTP('delete-company'), CompanyController.deleteCompanyByAdmin);
 
 // Company Dashboard Routes
 // GET /api/company/dashboard - Get company dashboard data
