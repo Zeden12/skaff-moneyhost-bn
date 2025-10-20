@@ -8,6 +8,8 @@ import mongoose from 'mongoose';
 import Deposit from '../models/deposit.model';
 import Withdrawal from '../models/withdrawal.model';
 import Company from '../models/company.model';
+import CompanySavings from '../models/company-savings.model';
+import User from '../models/user.model';
 
 export class WalletService {
   /**
@@ -705,5 +707,119 @@ export class WalletService {
           : 'TBD'
       };
     });
+  }
+
+  /**
+   * Get company wallet transaction history (deposits, withdrawals, savings)
+   */
+  static async getCompanyWalletTransactions(
+    companyId: mongoose.Types.ObjectId,
+    type?: 'deposit' | 'withdraw' | 'save',
+    page: number = 1,
+    limit: number = 10
+  ): Promise<{
+    transactions: any[];
+    total: number;
+    page: number;
+    totalPages: number;
+  }> {
+    const skip = (page - 1) * limit;
+    let transactions: any[] = [];
+
+    if (!type || type === 'deposit') {
+      // Get deposits
+      const deposits = await Deposit.find({ companyId })
+        .populate('agentUserId', 'firstName lastName email')
+        .sort({ createdAt: -1 });
+
+      const depositTransactions = deposits.map(deposit => ({
+        id: (deposit._id as mongoose.Types.ObjectId).toString(),
+        type: 'deposit',
+        amount: `RWF ${deposit.amount.toLocaleString()}`,
+        agent: deposit.agentUserId ? 
+          `${(deposit.agentUserId as any).firstName} ${(deposit.agentUserId as any).lastName}` : 
+          'Unknown Agent',
+        date: deposit.createdAt.toISOString().split('T')[0],
+        status: deposit.status === 'approved' ? 'completed' : deposit.status,
+        reference: `DEP-${(deposit._id as mongoose.Types.ObjectId).toString().slice(-8).toUpperCase()}`,
+        notes: `Deposit request ${deposit.status}`,
+        createdAt: deposit.createdAt
+      }));
+
+      if (type === 'deposit') {
+        transactions = depositTransactions;
+      } else {
+        transactions.push(...depositTransactions);
+      }
+    }
+
+    if (!type || type === 'withdraw') {
+      // Get withdrawals
+      const withdrawals = await Withdrawal.find({ companyId })
+        .populate('agentUserId', 'firstName lastName email')
+        .sort({ createdAt: -1 });
+
+      const withdrawalTransactions = withdrawals.map(withdrawal => ({
+        id: (withdrawal._id as mongoose.Types.ObjectId).toString(),
+        type: 'withdraw',
+        amount: `RWF ${withdrawal.amount.toLocaleString()}`,
+        agent: withdrawal.agentUserId ? 
+          `${(withdrawal.agentUserId as any).firstName} ${(withdrawal.agentUserId as any).lastName}` : 
+          'Unknown Agent',
+        date: withdrawal.createdAt.toISOString().split('T')[0],
+        status: withdrawal.status === 'completed' ? 'completed' : 
+                withdrawal.status === 'rejected' ? 'failed' : 'pending',
+        reference: `WTH-${(withdrawal._id as mongoose.Types.ObjectId).toString().slice(-8).toUpperCase()}`,
+        notes: `Withdrawal request ${withdrawal.status}`,
+        createdAt: withdrawal.createdAt
+      }));
+
+      if (type === 'withdraw') {
+        transactions = withdrawalTransactions;
+      } else {
+        transactions.push(...withdrawalTransactions);
+      }
+    }
+
+    if (!type || type === 'save') {
+      // Get savings transactions
+      const savings = await CompanySavings.find({ companyId })
+        .sort({ createdAt: -1 });
+
+      const savingsTransactions = savings.map(saving => ({
+        id: (saving._id as mongoose.Types.ObjectId).toString(),
+        type: 'save',
+        amount: `RWF ${saving.amount.toLocaleString()}`,
+        agent: 'System', // Savings are usually system transactions
+        date: saving.createdAt.toISOString().split('T')[0],
+        status: 'completed', // Savings transactions are always completed once created
+        reference: `SAV-${(saving._id as mongoose.Types.ObjectId).toString().slice(-8).toUpperCase()}`,
+        notes: saving.description || `Savings ${saving.transactionType}`,
+        createdAt: saving.createdAt
+      }));
+
+      if (type === 'save') {
+        transactions = savingsTransactions;
+      } else {
+        transactions.push(...savingsTransactions);
+      }
+    }
+
+    // Sort all transactions by creation date (newest first)
+    transactions.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+    // Apply pagination
+    const total = transactions.length;
+    const paginatedTransactions = transactions.slice(skip, skip + limit);
+
+    // Remove createdAt from final response
+    const finalTransactions = paginatedTransactions.map(({ createdAt, ...transaction }) => transaction);
+
+    return {
+      transactions: finalTransactions,
+      total,
+      page,
+      totalPages: Math.ceil(total / limit),
+    };
   }
 }
