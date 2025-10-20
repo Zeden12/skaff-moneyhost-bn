@@ -42,6 +42,9 @@ export class OTPController {
         'company-savings',
         'company-payouts',
         'vip-transfer',
+        'delete-user',
+        'delete-company',
+        'delete-agent',
       ];
       if (!validPurposes.includes(purpose)) {
         res.status(400).json({

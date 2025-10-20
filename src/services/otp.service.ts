@@ -26,6 +26,9 @@ export class OTPService {
       | 'company-savings'
       | 'company-payouts'
       | 'vip-transfer'
+      | 'delete-user'
+      | 'delete-company'
+      | 'delete-agent'
   ): Promise<{ success: boolean; message: string; otpId?: string }> {
     try {
       // Get entity details (user or company)
@@ -130,6 +133,9 @@ export class OTPService {
       | 'company-savings'
       | 'company-payouts'
       | 'vip-transfer'
+      | 'delete-user'
+      | 'delete-company'
+      | 'delete-agent'
   ): Promise<{ success: boolean; message: string; otpData?: IOTP }> {
     try {
       // Find the OTP record
@@ -194,7 +200,10 @@ export class OTPService {
       | 'general'
       | 'company-savings'
       | 'company-payouts'
-      | 'vip-transfer',
+      | 'vip-transfer'
+      | 'delete-user'
+      | 'delete-company'
+      | 'delete-agent',
     withinMinutes: number = 5
   ): Promise<boolean> {
     try {

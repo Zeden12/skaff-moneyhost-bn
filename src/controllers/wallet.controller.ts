@@ -243,6 +243,101 @@ export class WalletController {
   }
 
   /**
+   * Get company wallet transaction history
+   */
+  static async getCompanyWalletTransactions(req: Request, res: Response): Promise<void> {
+    try {
+      const { companyId } = req.params;
+      const { type } = req.query;
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 10;
+
+      if (!companyId) {
+        res.status(400).json({
+          success: false,
+          message: 'Company ID is required',
+        });
+        return;
+      }
+
+      // Validate type if provided
+      if (type && !['deposit', 'withdraw', 'save'].includes(type as string)) {
+        res.status(400).json({
+          success: false,
+          message: 'Invalid transaction type. Must be one of: deposit, withdraw, save',
+        });
+        return;
+      }
+
+      const transactions = await WalletService.getCompanyWalletTransactions(
+        new mongoose.Types.ObjectId(companyId),
+        type as 'deposit' | 'withdraw' | 'save' | undefined,
+        page,
+        limit
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Company wallet transactions retrieved successfully',
+        data: transactions,
+      });
+    } catch (error) {
+      console.error('Error getting company wallet transactions:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+      });
+    }
+  }
+
+  /**
+   * Get authenticated company's wallet transactions
+   */
+  static async getMyCompanyWalletTransactions(req: Request, res: Response): Promise<void> {
+    try {
+      if (!req.company || !req.company._id) {
+        res.status(401).json({
+          success: false,
+          message: 'Company authentication required',
+        });
+        return;
+      }
+
+      const { type } = req.query;
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 10;
+
+      // Validate type if provided
+      if (type && !['deposit', 'withdraw', 'save'].includes(type as string)) {
+        res.status(400).json({
+          success: false,
+          message: 'Invalid transaction type. Must be one of: deposit, withdraw, save',
+        });
+        return;
+      }
+
+      const transactions = await WalletService.getCompanyWalletTransactions(
+        req.company._id as mongoose.Types.ObjectId,
+        type as 'deposit' | 'withdraw' | 'save' | undefined,
+        page,
+        limit
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Company wallet transactions retrieved successfully',
+        data: transactions,
+      });
+    } catch (error) {
+      console.error('Error getting my company wallet transactions:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error',
+      });
+    }
+  }
+
+  /**
    * Process interest payout for a specific investment (Admin)
    */
   static async processInterestPayout(req: Request, res: Response): Promise<void> {

@@ -12,7 +12,10 @@ export interface IOTP extends Document {
     | 'general'
     | 'company-savings'
     | 'company-payouts'
-    | 'vip-transfer';
+    | 'vip-transfer'
+    | 'delete-user'
+    | 'delete-company'
+    | 'delete-agent';
   metadata?: {
     amount?: number;
     recipientId?: string;
@@ -55,6 +58,9 @@ const OTPSchema = new Schema<IOTP>(
         'company-savings',
         'company-payouts',
         'vip-transfer',
+        'delete-user',
+        'delete-company',
+        'delete-agent',
       ],
       required: true,
     },

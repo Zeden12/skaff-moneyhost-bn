@@ -21,6 +21,7 @@ router.get('/upcoming-payouts', WalletController.getUserUpcomingPayouts);
 // Company wallet overview
  // Company wallet overview via authenticated company
  router.get('/my-wallet/overview', WalletController.getWalletOverview);
+ router.get('/my-company/transactions', WalletController.getMyCompanyWalletTransactions);
 
 // Admin routes for wallet management
 router.post(
@@ -69,5 +70,6 @@ router.get(
 
 router.post('/admin/lock-status', protect, isAdmin, WalletController.setWalletLockStatus);
 router.get('/admin/company/:companyId', protect, isAdmin, WalletController.getCompanyWalletInfo);
+router.get('/admin/company/:companyId/transactions', protect, isAdmin, WalletController.getCompanyWalletTransactions);
 
 export default router;
